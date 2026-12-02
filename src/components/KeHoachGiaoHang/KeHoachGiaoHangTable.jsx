@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { exportKeHoachGiaoHangToExcel } from "../../utils/exportToExcel";
 import { calcPrintColWidths, fmtPrintDT, printMaDon, printTableCss } from "../../utils/printTable";
 import { FiSearch, FiRefreshCw, FiDownload, FiPrinter } from "react-icons/fi";
+import { toast } from "sonner";
 import FilterAltIcon from "@mui/icons-material/FilterAlt";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import StoreIcon from "@mui/icons-material/Store";
@@ -469,14 +470,10 @@ const KeHoachGiaoHangTable = () => {
     });
   }, [filteredOrders]);
 
-  const handleExportExcel = async () => {
-    await exportKeHoachGiaoHangToExcel(filteredOrders, formatSingleSanPham);
-  };
-
   const fetchAllFiltered = useCallback(async () => {
     setLoadingAll(true);
     try {
-      const params = { page: 1, limit: 9999, sortBy: "henGiao" };
+      const params = { page: 1, limit: 5000, sortBy: "henGiao" };
       if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       if (appliedNhaKhoa) params.nhaKhoa = appliedNhaKhoa._id;
       if (appliedTrangThai.length > 0)
@@ -490,8 +487,23 @@ const KeHoachGiaoHangTable = () => {
         getFilterParams(appliedNgayNhan, "ngayNhanFrom", "ngayNhanTo")
       );
 
-      const res = await api.get("/donhang", { params });
-      const all = res.data.data || [];
+      const firstPage = (await api.get("/donhang", { params })).data;
+      if (!Array.isArray(firstPage.data) || !Number.isInteger(firstPage.totalPages)) {
+        throw new Error(firstPage.message || "Dữ liệu đơn hàng trả về không hợp lệ");
+      }
+
+      const all = [...firstPage.data];
+      for (let currentPage = 2; currentPage <= firstPage.totalPages; currentPage += 1) {
+        const pageResult = (
+          await api.get("/donhang", {
+            params: { ...params, page: currentPage },
+          })
+        ).data;
+        if (!Array.isArray(pageResult.data)) {
+          throw new Error(pageResult.message || `Không tải được trang đơn hàng ${currentPage}`);
+        }
+        all.push(...pageResult.data);
+      }
       return all;
     } finally {
       setLoadingAll(false);
@@ -505,19 +517,32 @@ const KeHoachGiaoHangTable = () => {
     getFilterParams,
   ]);
 
+  const handleExportExcel = async () => {
+    try {
+      const allFiltered = await fetchAllFiltered();
+      await exportKeHoachGiaoHangToExcel(allFiltered, formatSingleSanPham);
+    } catch (error) {
+      toast.error(`Xuất Excel thất bại: ${error?.response?.data?.message || error?.message || "Lỗi không xác định"}`);
+    }
+  };
+
   const handlePrint = async () => {
-    const allFiltered = await fetchAllFiltered();
-    setPrintOrders(allFiltered);
-    requestAnimationFrame(() => {
+    try {
+      const allFiltered = await fetchAllFiltered();
+      setPrintOrders(allFiltered);
       requestAnimationFrame(() => {
-        window.print();
-        const cleanup = () => {
-          setPrintOrders(null);
-          window.removeEventListener("afterprint", cleanup);
-        };
-        window.addEventListener("afterprint", cleanup);
+        requestAnimationFrame(() => {
+          window.print();
+          const cleanup = () => {
+            setPrintOrders(null);
+            window.removeEventListener("afterprint", cleanup);
+          };
+          window.addEventListener("afterprint", cleanup);
+        });
       });
-    });
+    } catch (error) {
+      toast.error(`In danh sách thất bại: ${error?.response?.data?.message || error?.message || "Lỗi không xác định"}`);
+    }
   };
 
   useEffect(() => {
@@ -971,7 +996,8 @@ const KeHoachGiaoHangTable = () => {
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={handleExportExcel}
-                className="p-2 rounded hover:bg-gray-200 text-gray-500 transition"
+                disabled={loadingAll}
+                className="p-2 rounded hover:bg-gray-200 text-gray-500 transition disabled:opacity-50"
                 title="Xuất Excel"
               >
                 <FiDownload size={17} />

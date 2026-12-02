@@ -114,8 +114,8 @@ const DonHangDetailPanel = (props) => {
   const isLocked = fullDonHang?.trangThai === "Đã giao" || !!fullDonHang?.daXuatHoaDon;
 
   const handleEdit = () => {
-    if (isLocked) {
-      toast.error("Đơn hàng đã xuất hóa đơn / đã giao, không thể chỉnh sửa");
+    if (fullDonHang?.trangThai === "Đã giao") {
+      toast.error("Đơn hàng đã giao, không thể chỉnh sửa");
       return;
     }
     navigate(`/donhang/${donHang._id}/edit`);

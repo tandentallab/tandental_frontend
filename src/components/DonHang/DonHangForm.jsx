@@ -315,12 +315,20 @@ const DonHangForm = () => {
   const [quickAddBenhNhan, setQuickAddBenhNhan] = useState({ open: false, loading: false, form: { hoVaTen: "", soHoSo: "", gioiTinh: "", tinh: "", quanHuyen: "" } });
 
   const [isViewOnly, setIsViewOnly] = useState(false);
+  const [isInvoiced, setIsInvoiced] = useState(false);
+  const [isDelivered, setIsDelivered] = useState(false);
+  const isInvoiceTimeOnly = isInvoiced && !isDelivered;
+  const canSaveOrder = !isViewOnly || (isInvoiceTimeOnly && canEditDeliveryTime);
   // Khi ở chế độ sửa đơn, trang cần gọi API lấy dữ liệu đơn hàng trước khi hiển thị form
   const [isPageLoading, setIsPageLoading] = useState(isEditMode);
   const [isDirty, setIsDirty] = useState(false);
   const [showExitWarning, setShowExitWarning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const markDirty = () => { if (!isViewOnly) setIsDirty(true); };
+  const markDirty = (field) => {
+    if (!isViewOnly || (isInvoiceTimeOnly && field === "henGiao" && canEditDeliveryTime)) {
+      setIsDirty(true);
+    }
+  };
 
   const [isViTriModalOpen, setIsViTriModalOpen] = useState(false);
   const [editingSpIndex, setEditingSpIndex] = useState(null);
@@ -515,9 +523,10 @@ const DonHangForm = () => {
         .get(`/donhang/${id}`)
         .then((res) => {
           const dh = res.data.data;
-          if (dh.trangThai === "Đã giao" || dh.daXuatHoaDon) {
-            setIsViewOnly(true);
-          }
+          const isDeliveredOrder = dh.trangThai === "Đã giao";
+          setIsDelivered(isDeliveredOrder);
+          setIsInvoiced(!!dh.daXuatHoaDon);
+          setIsViewOnly(isDeliveredOrder || !!dh.daXuatHoaDon);
 
           // Seed tạm nha khoa/bác sĩ/bệnh nhân đang chọn từ dữ liệu populate sẵn có
           // của đơn hàng, để hiển thị đúng tên mà KHÔNG cần fetch cả danh sách lớn.
@@ -610,7 +619,7 @@ const DonHangForm = () => {
     const handleKeyDown = (e) => {
       if (e.key === "F3") {
         e.preventDefault();
-        if (!isViewOnly && !lyDoHenLaiOpenRef.current) handleSaveRef.current();
+        if (canSaveOrder && !lyDoHenLaiOpenRef.current) handleSaveRef.current();
       } else if (e.key === "F4" && isEditMode) {
         e.preventDefault();
         navigate(`/donhang/${id}/print`);
@@ -759,7 +768,7 @@ const DonHangForm = () => {
   };
 
   const handleClose = () => {
-    if (isDirty && !isViewOnly) {
+    if (isDirty && canSaveOrder) {
       setShowExitWarning(true);
     } else {
       navigate(-1);
@@ -778,8 +787,8 @@ const DonHangForm = () => {
   };
 
   const handleDateChange = (field, date, time) => {
-    if (field === "henGiao" && !canEditDeliveryTime) return;
-    markDirty();
+    if (field === "henGiao" && (!canEditDeliveryTime || (isViewOnly && !isInvoiceTimeOnly))) return;
+    markDirty(field);
     if (!date) { setFormData(f => ({ ...f, [field]: "" })); return; }
     setFormData(f => ({ ...f, [field]: `${date}T${time || "00:00"}` }));
   };
@@ -803,6 +812,7 @@ const DonHangForm = () => {
   };
 
   const handleSave = () => {
+    if (!canSaveOrder) return;
     if (isSubmitting) return;
     const errors = [];
 
@@ -874,20 +884,26 @@ const DonHangForm = () => {
     if (isSubmitting) return;
     // Convert date strings to ISO format for backend; strip read-only nhật ký from payload
     const { nhatKyChinhSua: _nk, ...formBase } = formData;
-    const dataToSend = {
-      ...formBase,
-      ...extraData,
-      // Strip empty ObjectId fields to avoid Mongoose cast errors
-      bacSi: formData.bacSi || undefined,
-      ngayNhan: formData.ngayNhan ? new Date(formData.ngayNhan).toISOString() : null,
-      yeuCauHoanThanh: formData.yeuCauHoanThanh ? new Date(formData.yeuCauHoanThanh).toISOString() : null,
-      henGiao: formData.henGiao ? new Date(formData.henGiao).toISOString() : null,
-      // Nhật ký: create adds initial entry; update appends a new entry
-      ...(isEditMode
-        ? { nhatKyLogEntry: { nguoiThuc: nguoiThuc, hanhDong: "Chỉnh sửa đơn hàng" } }
-        : { nguoiThucDuyet: nguoiThuc }),
-      ...(!isEditMode && tempGhiChuIds.length > 0 ? { ghiChuIds: tempGhiChuIds } : {}),
-    };
+    const dataToSend = isInvoiceTimeOnly
+      ? {
+          henGiao: formData.henGiao ? new Date(formData.henGiao).toISOString() : null,
+          ...extraData,
+          nhatKyLogEntry: { nguoiThuc, hanhDong: "Chỉnh sửa giờ hẹn giao" },
+        }
+      : {
+          ...formBase,
+          ...extraData,
+          // Strip empty ObjectId fields to avoid Mongoose cast errors
+          bacSi: formData.bacSi || undefined,
+          ngayNhan: formData.ngayNhan ? new Date(formData.ngayNhan).toISOString() : null,
+          yeuCauHoanThanh: formData.yeuCauHoanThanh ? new Date(formData.yeuCauHoanThanh).toISOString() : null,
+          henGiao: formData.henGiao ? new Date(formData.henGiao).toISOString() : null,
+          // Nhật ký: create adds initial entry; update appends a new entry
+          ...(isEditMode
+            ? { nhatKyLogEntry: { nguoiThuc: nguoiThuc, hanhDong: "Chỉnh sửa đơn hàng" } }
+            : { nguoiThucDuyet: nguoiThuc }),
+          ...(!isEditMode && tempGhiChuIds.length > 0 ? { ghiChuIds: tempGhiChuIds } : {}),
+        };
 
     setIsSubmitting(true);
     const action = isEditMode
@@ -963,7 +979,13 @@ const DonHangForm = () => {
       {/* Top bar */}
       <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4 shrink-0">
         <span className="text-white font-medium text-base flex items-center gap-2">
-          {isViewOnly ? "Xem đơn hàng (chỉ đọc)" : isEditMode ? "Chỉnh sửa đơn hàng" : "Tạo đơn hàng mới"}
+          {isInvoiceTimeOnly
+            ? "Chỉnh sửa giờ hẹn giao (đã xuất hóa đơn)"
+            : isViewOnly
+              ? "Xem đơn hàng (chỉ đọc)"
+              : isEditMode
+                ? "Chỉnh sửa đơn hàng"
+                : "Tạo đơn hàng mới"}
           {formData.maDonHang && (
             <span className="bg-white/20 text-white text-base font-bold px-2 py-0.5 rounded">
               {formData.maDonHang}
@@ -985,7 +1007,10 @@ const DonHangForm = () => {
         ) : (
           <>
             {/* Main form (scrollable) */}
-            <div className="flex-1 overflow-y-auto pb-4">
+            <div
+              className="flex-1 overflow-y-auto pb-4"
+              style={isInvoiceTimeOnly ? { pointerEvents: "none" } : undefined}
+            >
               <div className="w-full flex flex-col">
                 {/* Section 1: Customer info + clinic info + dates */}
                 <div className="flex flex-col sm:flex-row gap-0 w-full border-b border-gray-200">
@@ -1125,12 +1150,16 @@ const DonHangForm = () => {
                       </LocalizationProvider>
                     </div>
                     {/* Hẹn giao */}
-                    <div className="flex items-center gap-2">
+                    <div
+                      className="flex items-center gap-2"
+                      data-delivery-time-controls
+                      style={isInvoiceTimeOnly ? { pointerEvents: "auto" } : undefined}
+                    >
                       <label className="text-gray-500 inline-block w-32">Hẹn giao:</label>
                       <button
                         type="button"
                         onClick={(e) => setHenGiaoAnchor(e.currentTarget)}
-                        disabled={!canEditDeliveryTime || isViewOnly}
+                        disabled={!canEditDeliveryTime || (isViewOnly && !isInvoiceTimeOnly)}
                         className="border-b border-gray-400 px-1 py-1 min-w-[90px] text-left hover:border-blue-500 transition-colors"
                       >
                         {formData.henGiao?.split("T")[0]
@@ -1151,7 +1180,7 @@ const DonHangForm = () => {
                       <LocalizationProvider dateAdapter={AdapterDayjs}>
                         <TimePicker
                           ampm={false}
-                          disabled={!canEditDeliveryTime || isViewOnly}
+                          disabled={!canEditDeliveryTime || (isViewOnly && !isInvoiceTimeOnly)}
                           value={formData.henGiao?.split("T")[1] ? dayjs(`2000-01-01T${formData.henGiao.split("T")[1]}`) : null}
                           onChange={val => handleDateChange("henGiao", formData.henGiao?.split("T")[0] || "", val ? val.format("HH:mm") : "00:00")}
                           slotProps={{ textField: { size: "small", variant: "standard", inputProps: { style: { fontSize: "0.875rem", width: "6rem" } } } }}
@@ -1764,7 +1793,7 @@ const DonHangForm = () => {
             onClick={handleSave}
             disabled={isSubmitting}
             className="bg-[#4CAF50] hover:bg-green-600 text-white px-8 py-2 rounded shadow-md font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ display: isViewOnly ? 'none' : undefined }}
+            style={{ display: canSaveOrder ? undefined : "none" }}
           >
             {isSubmitting ? "Đang lưu..." : "Lưu (F3)"}
           </button>
