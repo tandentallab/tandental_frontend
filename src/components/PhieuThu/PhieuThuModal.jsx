@@ -10,7 +10,9 @@ import CloseIcon from "@mui/icons-material/Close";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import dayjs from "dayjs";
-import DateTimeField from "../common/dateRange/DateTimeField";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import CheckIcon from "@mui/icons-material/Check";
 
@@ -56,6 +58,8 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [autoSelected, setAutoSelected] = useState(false);
   const searchRef = useRef(null);
+  const submitLockRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const monthYearOptions = useMemo(() => {
     if (!hoaDonChuaThanhToan || hoaDonChuaThanhToan.length === 0) {
@@ -360,6 +364,11 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
       }
     }
 
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    let succeeded = false;
+
     try {
       const [meshMonth, meshYear] = thangDoanhThu.split("/");
       const ngayGhiNhanISO = dayjs()
@@ -384,6 +393,7 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
         })
       ).unwrap();
 
+      succeeded = true;
       setSubmitSuccess(true);
       if (onSuccess) onSuccess();
       setTimeout(() => {
@@ -394,10 +404,15 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
       setSubmitError(
         typeof err === "string" ? err : "Có lỗi xảy ra khi tạo phiếu thu."
       );
+    } finally {
+      setIsSubmitting(false);
+      if (!succeeded) submitLockRef.current = false;
     }
   };
 
   const handleClose = () => {
+    submitLockRef.current = false;
+    setIsSubmitting(false);
     setSelectedNhaKhoa("");
     setSearch("");
     setSelectedHDs({});
@@ -565,14 +580,67 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
 
               <div>
                 <p className="text-base text-gray-400 mb-0.5">Ngày thu</p>
-                <DateTimeField
-                  variant="standard"
-                  value={ngayThu || ""}
-                  onChange={setNgayThu}
-                  minDateTime={minNgayThuStr || undefined}
-                  maxDateTime={dayjs().format("YYYY-MM-DDTHH:mm")}
-                  clearable={false}
-                />
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DateTimePicker
+                    format="DD/MM/YYYY HH:mm"
+                    ampm={false}
+                    value={ngayThu ? dayjs(ngayThu) : null}
+                    minDateTime={minNgayThuStr ? dayjs(minNgayThuStr) : undefined}
+                    maxDateTime={dayjs()}
+                    onChange={(val) => setNgayThu(val ? val.format("YYYY-MM-DDTHH:mm") : "")}
+                    slotProps={{
+                      textField: {
+                        variant: "standard",
+                        fullWidth: true,
+                        sx: {
+                          "& input": {
+                            fontSize: "0.875rem",
+                            color: "#1f2937",
+                            py: "4px",
+                          },
+                          "& .MuiInput-underline:before": {
+                            borderBottom: "2px solid #e5e7eb",
+                          },
+                          "& .MuiInput-underline:hover:not(.Mui-disabled):before": {
+                            borderBottom: "2px solid #e5e7eb",
+                          },
+                          "& .MuiInput-underline:after": {
+                            borderBottom: "2px solid #29b6f6",
+                          }
+                        }
+                      },
+                      popper: {
+                        placement: "bottom-end",
+                        sx: {
+                          zIndex: 99999,
+                          "& .MuiPaper-root": {
+                            transform: "scale(0.75) !important",
+                            transformOrigin: "top right !important",
+                          }
+                        }
+                      },
+                      dialog: {
+                        sx: {
+                          zIndex: 99999,
+                          "& .MuiPaper-root": {
+                            transform: "scale(0.75) !important",
+                          }
+                        }
+                      },
+                      desktopPaper: {
+                        sx: {
+                          transform: "scale(0.75) !important",
+                          transformOrigin: "top right !important",
+                        }
+                      },
+                      mobilePaper: {
+                        sx: {
+                          transform: "scale(0.75) !important",
+                        }
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
               </div>
 
               <div ref={thangDropdownRef} className="relative">
@@ -820,17 +888,17 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
         <div className="px-6 py-3 border-t bg-white sm:rounded-b-2xl flex items-center justify-end gap-3 shrink-0">
           <button
             onClick={handleClose}
-            disabled={loading}
+            disabled={loading || isSubmitting}
             className="px-5 py-2 border border-gray-300 rounded-lg text-base text-gray-600 hover:bg-gray-50 transition disabled:opacity-50"
           >
             Hủy
           </button>
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || isSubmitting || submitSuccess}
             className="flex items-center gap-2 px-5 py-2 bg-[#29b6f6] hover:bg-[#0091ea] text-white rounded-lg text-base font-semibold transition disabled:opacity-50 shadow-sm"
           >
-            {loading && (
+            {(loading || isSubmitting) && (
               <svg
                 className="animate-spin w-4 h-4"
                 xmlns="http://www.w3.org/2000/svg"

@@ -87,7 +87,7 @@ const PhieuThuPrintPreview = () => {
 
   const danhSachHoaDon = phieuThu.danhSachHoaDon || [];
   const firstHoaDon = danhSachHoaDon[0]?.hoaDon || {};
-  const nhaKhoa = firstHoaDon.nhaKhoa || {};
+  const nhaKhoa = phieuThu.nhaKhoaInfo || firstHoaDon.nhaKhoa || {};
   const bacSi = phieuThu.bacSi || {};
   const diaChiNhaKhoa = [
     nhaKhoa.diaChiCuThe,

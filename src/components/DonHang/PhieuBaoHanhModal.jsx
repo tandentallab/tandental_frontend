@@ -5,7 +5,6 @@ import { api } from "../../config/api";
 import { toast } from "sonner";
 import WarrantyCardPrint from "./WarrantyCardPrint";
 import { NHOM_MUA_GIUM } from "../../data/sanPhamConfig";
-import DateField from "../common/dateRange/DateField";
 
 const generateQRCode = () => {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -571,14 +570,17 @@ const PhieuBaoHanhModal = ({ open, onClose, donHang, warranty, onSuccess }) => {
                       <label className="block text-base font-bold text-slate-600 mb-1.5">
                         Chọn ngày tùy chỉnh cụ thể:
                       </label>
-                      <DateField
-                        mode="single"
+                      <TextField
+                        type="date"
                         value={config.customEndDate || ""}
-                        onChange={(val) => {
+                        onChange={(e) => {
+                          const val = e.target.value;
                           handleConfigChange(idx, "customEndDate", val);
                           handleConfigChange(idx, "selectedYears", "");
                         }}
-                        placeholder="Chọn ngày hết hạn"
+                        fullWidth
+                        size="small"
+                        InputProps={{ className: "rounded-lg text-base bg-white" }}
                       />
                     </div>
                   </div>

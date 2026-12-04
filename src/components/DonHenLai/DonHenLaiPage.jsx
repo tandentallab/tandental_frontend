@@ -45,9 +45,6 @@ const DATE_PRESETS = [
   { key: "custom", label: "Chọn trên Lịch", isCalendar: true },
 ];
 
-// Mốc chọn nhanh hiện ở đầu lịch
-const QUICK_DATE_PRESETS = DATE_PRESETS.filter((p) => !p.isCalendar);
-
 // Trả về khoảng ngày dạng "YYYY-MM-DD" (bao gồm cả 2 đầu)
 const presetToRange = (preset) => {
   const t = dayjs().startOf("day");
@@ -527,6 +524,16 @@ const DonHenLaiPage = () => {
                   <div className="min-[900px]:hidden border-b border-gray-100 px-3 py-2.5">
                     <p className="text-base text-gray-400 mb-1.5">Ngày hẹn</p>
                     <div className="flex flex-wrap gap-1.5">
+                      {DATE_PRESETS.filter((p) => !p.isCalendar).map((p) => (
+                        <button
+                          key={p.key}
+                          onClick={() => setDraftDate(makePresetDate(p.key))}
+                          className={`px-2.5 py-1 rounded-full border text-base font-medium transition-all ${draftDate.preset === p.key ? "bg-blue-500 text-white border-blue-500" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                            }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
                       <button
                         onClick={(e) => setAnchorDraftCal(e.currentTarget)}
                         className={`px-2.5 py-1 rounded-full border text-base font-medium transition-all inline-flex items-center gap-1 ${draftDate.preset === "custom" ? "bg-blue-500 text-white border-blue-500" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
@@ -537,7 +544,7 @@ const DonHenLaiPage = () => {
                           ? draftDate.from === draftDate.to
                             ? dayjs(draftDate.from).format("DD/MM/YYYY")
                             : `${dayjs(draftDate.from).format("DD/MM")} - ${dayjs(draftDate.to).format("DD/MM")}`
-                          : DATE_PRESETS.find((p) => p.key === draftDate.preset)?.label || "Chọn ngày hẹn"}
+                          : "Chọn trên lịch"}
                       </button>
                     </div>
                     <CustomDateRangePicker
@@ -545,11 +552,8 @@ const DonHenLaiPage = () => {
                       anchorEl={anchorDraftCal}
                       onClose={() => setAnchorDraftCal(null)}
                       initialDates={{ start: draftDate.from, end: draftDate.to }}
-                      presets={QUICK_DATE_PRESETS}
-                      activePreset={draftDate.preset !== "custom" ? draftDate.preset : undefined}
                       onApply={(dates) => {
                         setAnchorDraftCal(null);
-                        if (dates?.preset) return setDraftDate(makePresetDate(dates.preset));
                         if (!dates?.start) return;
                         setDraftDate({ preset: "custom", from: dates.start, to: dates.end || dates.start });
                       }}
@@ -683,16 +687,25 @@ const DonHenLaiPage = () => {
             anchorEl={anchorCalendar}
             onClose={() => setAnchorCalendar(null)}
             initialDates={{ start: dateFilter.from, end: dateFilter.to }}
-            presets={QUICK_DATE_PRESETS}
-            activePreset={dateFilter.preset !== "custom" ? dateFilter.preset : undefined}
             onApply={(dates) => {
               setAnchorCalendar(null);
-              if (dates?.preset) return setDateFilter(makePresetDate(dates.preset));
               if (!dates?.start) return;
               setDateFilter({ preset: "custom", from: dates.start, to: dates.end || dates.start });
             }}
           />
 
+          {DATE_PRESETS.filter((p) => !p.isCalendar).map((p) => (
+            <button
+              key={p.key}
+              onClick={() => setDateFilter(makePresetDate(p.key))}
+              className={`hidden min-[900px]:inline-block px-2.5 py-1 rounded-full border text-sm font-medium transition ${dateFilter.preset === p.key
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"
+                }`}
+            >
+              {p.label}
+            </button>
+          ))}
 
           {nhaKhoa && (
             <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 text-base font-medium px-2.5 py-1 rounded-full">

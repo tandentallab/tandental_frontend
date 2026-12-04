@@ -333,8 +333,7 @@ export default function DonHangChuaXuatTable({ selectedClinic, selectedOrders, s
               )}
             </button>
             <CustomDateRangePicker
-              activeLabel={dateLabel}
-                open={Boolean(anchorElCustomDate)}
+              open={Boolean(anchorElCustomDate)}
               anchorEl={anchorElCustomDate}
               onClose={() => setAnchorElCustomDate(null)}
               initialDates={{ start: fromDate, end: toDate }}

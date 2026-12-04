@@ -331,8 +331,7 @@ const PhieuBaoHanhPage = () => {
             >
               <TableHead className="bg-slate-50">
                 <TableRow>
-                  <TableCell>Mã BH</TableCell>
-                  <TableCell>Mã đơn hàng</TableCell>
+                  <TableCell>Mã BH (Mã ĐH)</TableCell>
                   <TableCell>Bệnh nhân</TableCell>
                   <TableCell>Nha khoa</TableCell>
                   <TableCell>Sản phẩm & thời hạn bảo hành</TableCell>
@@ -344,9 +343,6 @@ const PhieuBaoHanhPage = () => {
                 {phieuList.length > 0 ? (
                   phieuList.map((phieu) => (
                     <TableRow key={phieu._id} hover>
-                      <TableCell className="font-bold text-blue-600 whitespace-nowrap">
-                        {phieu.maBaoHanh}
-                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <button
                           type="button"

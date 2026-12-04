@@ -24,7 +24,7 @@ const LABEL_TO_VALUE_MAP = {
     'Tháng trước': 'last_month',
     'Trong vòng 7 ngày': 'last_7_days',
     'Trong vòng 30 ngày': 'last_30_days',
-    '📅 Chọn trên lịch': 'custom',
+    'Chọn trên lịch': 'custom',
     'Chọn trên lịch': 'custom'
 };
 
@@ -121,7 +121,6 @@ const DynamicFilterBar = ({
             </div>
 
             <CustomDateRangePicker
-                activeLabel={dateLabel}
                 open={Boolean(anchorEl)}
                 anchorEl={anchorEl}
                 onClose={() => setAnchorEl(null)}

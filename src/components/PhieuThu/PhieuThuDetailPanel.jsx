@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PhieuThuEditModal from "./PhieuThuEditModal";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import CloseIcon from "@mui/icons-material/Close";
@@ -94,7 +94,10 @@ export default function PhieuThuDetailPanel({ phieuThu: summary, onClose, onUpda
   }, [summaryId]);
 
   const detailReady = !!detail && detail._id === summaryId;
-  const phieuThu = summary && detailReady ? { ...summary, ...detail } : summary;
+  const phieuThu = useMemo(
+    () => (summary && detailReady ? { ...summary, ...detail } : summary),
+    [summary, detailReady, detail]
+  );
 
   const nk = phieuThu?.nhaKhoaInfo || {};
   const ngt = phieuThu?.nguoiTaoInfo || {};
