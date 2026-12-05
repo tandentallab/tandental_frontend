@@ -62,19 +62,21 @@ const SummaryCard = ({ label, card, data, active, onClick }) => (
         tabIndex={0}
         onClick={onClick}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-        className={`rounded-2xl shadow-sm p-4 cursor-pointer select-none transition-all hover:shadow-md ${card} ${active ? 'ring-4 ring-offset-2 ring-gray-700 -translate-y-0.5' : ''}`}
+        className={`md:rounded-2xl shadow-sm p-2 md:p-4 cursor-pointer select-none transition-all hover:shadow-md ${card} ${active ? 'ring-4 ring-offset-2 ring-gray-700 -translate-y-0.5' : ''}`}
     >
         <div className="flex items-baseline justify-between mb-3">
-            <p className="font-bold">{label}</p>
+            <p className="font-bold hidden md:inline">{label}</p>
             <p className="text-2xl font-bold tabular-nums">{fmt(data?.tong)}</p>
         </div>
         <div className="flex flex-col gap-1.5 text-sm">
             <div className="flex justify-between">
-                <span className="opacity-80">Report Hợp Kim</span>
+                <span className="opacity-80 hidden md:inline">Report Hợp Kim</span>
+                <span className="opacity-80 md:hidden">HK</span>
                 <span className="font-semibold tabular-nums">{fmt(data?.hopKim)}</span>
             </div>
             <div className="flex justify-between">
-                <span className="opacity-80">Report Toàn Sứ</span>
+                <span className="opacity-80 hidden md:inline">Report Toàn Sứ</span>
+                <span className="opacity-80 md:hidden">TS</span>
                 <span className="font-semibold tabular-nums">{fmt(data?.toanSu)}</span>
             </div>
         </div>
@@ -169,7 +171,7 @@ const NangSuatPage = () => {
                 ) : (
                     <div className="mt-6 flex flex-col gap-6 animate-in fade-in duration-500">
                         {/* Tổng hợp */}
-                        <div className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <div className="no-print grid grid-cols-4 md:gap-4">
                             {LOAI.map((l) => (
                                 <SummaryCard key={l.key} label={l.label} card={l.card} data={tongHop[l.key]}
                                     active={activeKey === l.key} onClick={() => toggleActive(l.key)} />
