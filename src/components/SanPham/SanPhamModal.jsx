@@ -19,13 +19,18 @@ import { useDispatch, useSelector } from "react-redux";
 import { createSanPham, updateSanPham } from "../../redux/slices/sanPhamSlice";
 import {
   LOAI_TINH_OPTIONS,
+  LOAI_SAN_PHAM_OPTIONS,
   NHOM_SAN_PHAM_OPTIONS,
 } from "../../data/sanPhamConfig";
+import { useDanhMucPhanLoai } from "../common/DanhMucPhanLoaiDialog";
 import ChonCongDoanModal from "./ChonCongDoanModal";
 import { toast } from "sonner";
 
-// 👉 DANH SÁCH DROPDOWN BẢO HÀNH CHO SẴN
-const BAO_HANH_OPTIONS = [1, 2, 3, 4, 5];
+const defaultOptions = {
+  loaiTinh: LOAI_TINH_OPTIONS,
+  nhomSanPham: NHOM_SAN_PHAM_OPTIONS,
+  loaiSanPham: LOAI_SAN_PHAM_OPTIONS,
+};
 const INITIAL_FORM = {
   tenSanPham: "",
   donGiaChung: "",
@@ -35,6 +40,7 @@ const INITIAL_FORM = {
   moTa: "",
   loai: "Sản xuất",
   coMauRang: true,
+  laSanPhamImplant: false,
   khongDongBoCrm: false,
   quyTrinh: [],
   baoHanhMacDinh: "0",
@@ -53,6 +59,17 @@ export default function SanPhamModal({
   const [openCD, setOpenCD] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
+  const catalog = useDanhMucPhanLoai("/sanpham/danh-muc", open);
+  const selectedClassifications = {};
+  const optionLists = {};
+
+  for (const field of Object.keys(defaultOptions)) {
+    const active = catalog.data?.[field] ?? defaultOptions[field];
+    const saved = isEdit ? editData?.[field] : null;
+    const available = saved && !active.includes(saved) ? [...active, saved] : active;
+    optionLists[field] = available;
+    selectedClassifications[field] = available.includes(form[field]) ? form[field] : "";
+  }
 
   useEffect(() => {
     if (open) {
@@ -85,6 +102,9 @@ export default function SanPhamModal({
 
   const validateForm = () => {
     let newErrors = {};
+    for (const field of Object.keys(defaultOptions)) {
+      if (!selectedClassifications[field]) newErrors[field] = true;
+    }
     if (!form.tenSanPham?.trim()) newErrors.tenSanPham = true;
     if (!form.donGiaChung) newErrors.donGiaChung = true;
     if (!form.quyTrinh || form.quyTrinh.length === 0) newErrors.quyTrinh = true;
@@ -97,6 +117,7 @@ export default function SanPhamModal({
     try {
       const payload = {
         ...form,
+        ...selectedClassifications,
         donGiaChung: Number(form.donGiaChung),
         baoHanhMacDinh: Number(form.baoHanhMacDinh),
       };
@@ -158,11 +179,12 @@ export default function SanPhamModal({
                       label="Loại tính *"
                       variant="standard"
                       className="w-full sm:w-[30%]"
-                      value={form.loaiTinh || "Răng"}
+                      value={selectedClassifications.loaiTinh}
+                      error={errors.loaiTinh}
                       onChange={(e) => handleChange("loaiTinh", e.target.value)}
                       InputLabelProps={{ shrink: true }}
                     >
-                      {LOAI_TINH_OPTIONS.map((o) => (
+                      {optionLists.loaiTinh.map((o) => (
                         <MenuItem key={o} value={o}>
                           {o}
                         </MenuItem>
@@ -237,28 +259,30 @@ export default function SanPhamModal({
                       label="Loại sản phẩm"
                       variant="standard"
                       className="w-full sm:w-1/2"
-                      value={form.loaiSanPham || "Cố định"}
+                      value={selectedClassifications.loaiSanPham}
+                      error={errors.loaiSanPham}
                       onChange={(e) =>
                         handleChange("loaiSanPham", e.target.value)
                       }
                       InputLabelProps={{ shrink: true }}
                     >
-                      <MenuItem value="Cố định">Cố định</MenuItem>
-                      <MenuItem value="Miễn phí">Miễn phí</MenuItem>
-                      <MenuItem value="Tháo lắp">Tháo lắp</MenuItem>
+                      {optionLists.loaiSanPham.map((o) => (
+                        <MenuItem key={o} value={o}>{o}</MenuItem>
+                      ))}
                     </TextField>
                     <TextField
                       select
                       label="Nhóm sản phẩm"
                       variant="standard"
                       className="w-full sm:w-1/2"
-                      value={form.nhomSanPham || "Gia Công Sườn"}
+                      value={selectedClassifications.nhomSanPham}
+                      error={errors.nhomSanPham}
                       onChange={(e) =>
                         handleChange("nhomSanPham", e.target.value)
                       }
                       InputLabelProps={{ shrink: true }}
                     >
-                      {NHOM_SAN_PHAM_OPTIONS.map((o) => (
+                      {optionLists.nhomSanPham.map((o) => (
                         <MenuItem key={o} value={o}>
                           {o}
                         </MenuItem>
@@ -300,6 +324,15 @@ export default function SanPhamModal({
                     value={form.moTa || ""}
                     onChange={(e) => handleChange("moTa", e.target.value)}
                     InputLabelProps={{ shrink: true }}
+                  />
+                  <FormControlLabel
+                    className="m-0"
+                    control={
+                      <Checkbox size="small" color="success"
+                        checked={form.laSanPhamImplant === true}
+                        onChange={(e) => handleChange("laSanPhamImplant", e.target.checked)} />
+                    }
+                    label={<span className="text-[13px] font-medium">Sản phẩm implant</span>}
                   />
                 </div>
               </Grid>

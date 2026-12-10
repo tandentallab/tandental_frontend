@@ -9,6 +9,7 @@ import {
   Paper,
   IconButton,
   Box,
+  Button,
   Tooltip,
   Typography,
   TextField,
@@ -18,6 +19,7 @@ import {
 import { Edit, Delete, Refresh, Search } from "@mui/icons-material";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchSanPham, deleteSanPham } from "../../redux/slices/sanPhamSlice";
+import DanhMucPhanLoaiDialog, { useDanhMucPhanLoai } from "../common/DanhMucPhanLoaiDialog";
 import SanPhamModal from "./SanPhamModal";
 import AddIcon from "@mui/icons-material/Add";
 
@@ -27,9 +29,16 @@ import {
   NHOM_SAN_PHAM_OPTIONS,
 } from "../../data/sanPhamConfig";
 
+const catalogFields = {
+  loaiTinh: "Loại tính",
+  nhomSanPham: "Nhóm sản phẩm",
+  loaiSanPham: "Loại sản phẩm",
+};
+
 export default function SanPhamTable() {
   const dispatch = useDispatch();
   const { data = [], loading } = useSelector((state) => state.sanPham || {});
+  const catalog = useDanhMucPhanLoai("/sanpham/danh-muc");
 
   const formatWarranty = (years) => {
     if (years === null || years === undefined || years === 0) return "Không";
@@ -38,6 +47,7 @@ export default function SanPhamTable() {
 
   // State quản lý Modal
   const [openModal, setOpenModal] = useState(false);
+  const [manageCatalog, setManageCatalog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   // 👉 STATE QUẢN LÝ TÌM KIẾM VÀ LỌC
@@ -84,6 +94,10 @@ export default function SanPhamTable() {
     });
   }, [data, searchTerm, filterLoaiTinh, filterNhom]);
 
+  const filterOptions = (field, defaults, selected) => [
+    ...new Set([...(catalog.data?.[field] ?? defaults), ...data.map((item) => item[field]), selected]),
+  ].filter((value) => value && value !== "Tất cả");
+
   return (
     <Box className="p-0 sm:p-2">
       {/* THANH CÔNG CỤ TÌM KIẾM VÀ LỌC */}
@@ -119,7 +133,7 @@ export default function SanPhamTable() {
             <MenuItem value="Tất cả" className="font-medium text-blue-600">
               Tất cả
             </MenuItem>
-            {LOAI_TINH_OPTIONS.map((o) => (
+            {filterOptions("loaiTinh", LOAI_TINH_OPTIONS, filterLoaiTinh).map((o) => (
               <MenuItem key={o} value={o}>
                 {o}
               </MenuItem>
@@ -137,12 +151,16 @@ export default function SanPhamTable() {
             <MenuItem value="Tất cả" className="font-medium text-blue-600">
               Tất cả
             </MenuItem>
-            {NHOM_SAN_PHAM_OPTIONS.map((o) => (
+            {filterOptions("nhomSanPham", NHOM_SAN_PHAM_OPTIONS, filterNhom).map((o) => (
               <MenuItem key={o} value={o}>
                 {o}
               </MenuItem>
             ))}
           </TextField>
+          <Button variant="outlined" size="small" className="shrink-0 whitespace-nowrap"
+            onClick={() => { catalog.reload(); setManageCatalog(true); }}>
+            Quản lý danh mục
+          </Button>
         </div>
 
         <div className="flex justify-end gap-2 w-full md:w-auto mt-2 md:mt-0">
@@ -339,6 +357,10 @@ export default function SanPhamTable() {
         </Table>
       </TableContainer>
 
+      {manageCatalog && (
+        <DanhMucPhanLoaiDialog fields={catalogFields} catalog={catalog}
+          onClose={() => setManageCatalog(false)} />
+      )}
       <SanPhamModal
         open={openModal}
         handleClose={() => setOpenModal(false)}

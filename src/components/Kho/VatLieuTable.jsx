@@ -19,6 +19,7 @@ import {
 import { api } from "../../config/api";
 import { toast } from "sonner";
 import { exportDanhSachVatLieuToExcel } from "./exportKhoToExcel";
+import DanhMucPhanLoaiDialog, { useDanhMucPhanLoai } from "../common/DanhMucPhanLoaiDialog";
 import NhapKhoModal from "./NhapXuatKho/NhapKhoModal";
 import XuatKhoModal from "./NhapXuatKho/XuatKhoModal";
 
@@ -53,6 +54,7 @@ import {
   ListItemButton,
   ListItemText,
   Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 
 import SearchIcon from "@mui/icons-material/Search";
@@ -80,6 +82,7 @@ function SelectWithAdd({
   const [open, setOpen] = useState(false);
   const [addingNew, setAddingNew] = useState(false);
   const [newVal, setNewVal] = useState("");
+  const [savingNew, setSavingNew] = useState(false);
   const [query, setQuery] = useState(""); // ô tìm kiếm lọc option
   const anchorRef = useRef(null);
   const inputRef = useRef(null);
@@ -111,12 +114,18 @@ function SelectWithAdd({
     handleClose();
   };
 
-  const handleConfirmAdd = () => {
+  const handleConfirmAdd = async () => {
     const trimmed = newVal.trim();
-    if (!trimmed) return;
-    onAddNew(trimmed); // thêm vào danh sách options ngoài
-    onChange(trimmed); // chọn luôn giá trị vừa thêm
-    handleClose();
+    if (!trimmed || savingNew) return;
+    setSavingNew(true);
+    try {
+      const saved = await onAddNew(trimmed);
+      handleSelect(saved);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Không thêm được mục vào danh mục.");
+    } finally {
+      setSavingNew(false);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -321,6 +330,7 @@ function SelectWithAdd({
                 />
                 <button
                   onClick={handleConfirmAdd}
+                  disabled={savingNew}
                   style={{
                     background: "#1976d2",
                     color: "#fff",
@@ -771,8 +781,10 @@ const DEFAULT_NHOM = [
   "Sườn",
   "Tổng hợp",
 ];
-const DEFAULT_FORM_RANG = [];
-const DEFAULT_MAU_RANG = [];
+const vatLieuCatalogFields = {
+  nhomVatLieu: "Nhóm vật liệu",
+  loaiVatLieu: "Loại vật liệu",
+};
 
 // Sinh mã vật liệu tự động dạng: VL + yyMMddHHmmss (đảm bảo không trùng
 // giữa các lần tạo do dựa trên thời gian hiện tại chính xác đến giây)
@@ -801,6 +813,7 @@ const EMPTY_FORM = {
   giaMua: 0,
   donViTinh: "",
   ghiChu: "",
+  laPhuKienImplant: false,
 };
 
 export default function VatLieuTable() {
@@ -913,6 +926,8 @@ export default function VatLieuTable() {
 
   // Modal thêm/sửa
   const [openModal, setOpenModal] = useState(false);
+  const [manageCatalog, setManageCatalog] = useState(false);
+  const catalog = useDanhMucPhanLoai("/kho/vat-lieu/danh-muc", openModal || manageCatalog);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -993,25 +1008,10 @@ export default function VatLieuTable() {
     }
   };
 
-  // Danh sách options cho các SelectWithAdd — mở rộng được trong session
-  const [optLoai, setOptLoai] = useState(DEFAULT_LOAI);
-  const [optNhom, setOptNhom] = useState(DEFAULT_NHOM);
-  const [optFormRang, setOptFormRang] = useState(DEFAULT_FORM_RANG);
-  const [optMauRang, setOptMauRang] = useState(DEFAULT_MAU_RANG);
-
-  // Merge options từ danh sách tùy chọn (toàn bộ collection, tải qua
-  // fetchVatLieuTuyChon) — TRƯỚC ĐÂY merge từ `vatLieu` lazy-load nên thiếu
-  // các giá trị thuộc những vật liệu chưa được tải.
-  useEffect(() => {
-    const mergeUniq = (base, vals) => {
-      const s = new Set([...base, ...(vals || []).filter(Boolean)]);
-      return [...s].sort();
-    };
-    setOptLoai((b) => mergeUniq(b, vatLieuTuyChon.loaiVatLieu));
-    setOptNhom((b) => mergeUniq(b, vatLieuTuyChon.nhomVatLieu));
-    setOptFormRang((b) => mergeUniq(b, vatLieuTuyChon.formRang));
-    setOptMauRang((b) => mergeUniq(b, vatLieuTuyChon.mauRang));
-  }, [vatLieuTuyChon]);
+  const optLoai = [...(catalog.data?.loaiVatLieu ??
+    new Set([...DEFAULT_LOAI, ...(vatLieuTuyChon.loaiVatLieu || [])]))].sort();
+  const optNhom = [...(catalog.data?.nhomVatLieu ??
+    new Set([...DEFAULT_NHOM, ...(vatLieuTuyChon.nhomVatLieu || [])]))].sort();
 
   // Danh sách nhóm vật liệu để lọc filter bar — lấy từ API tùy chọn
   // (toàn bộ collection), không suy ra từ vatLieu lazy-load nữa.
@@ -1065,6 +1065,7 @@ export default function VatLieuTable() {
       giaMua: vl.giaMua ?? 0,
       donViTinh: vl.donViTinh || "",
       ghiChu: vl.ghiChu || "",
+      laPhuKienImplant: vl.laPhuKienImplant === true,
     });
     setOpenModal(true);
   };
@@ -1144,15 +1145,11 @@ export default function VatLieuTable() {
     setForm((prev) => ({ ...prev, [field]: val }));
   }, []);
 
-  const addOpt = useCallback(
-    (setter) => (val) => {
-      setter((prev) => {
-        if (prev.includes(val)) return prev;
-        return [...prev, val].sort();
-      });
-    },
-    []
-  );
+  const addCatalogOption = (field, options) => (value) => {
+    const normalized = value.normalize("NFC").toLocaleLowerCase("vi");
+    const existing = options.find((option) => option.trim().normalize("NFC").toLocaleLowerCase("vi") === normalized);
+    return existing ?? catalog.mutate("POST", field, { ten: value });
+  };
 
   // ===== NHACUNGCAP options cho SelectWithAdd =====
   const nccOptions = useMemo(
@@ -1255,6 +1252,13 @@ export default function VatLieuTable() {
               onChange={setFilterLoai}
               placeholder="Loại vật liệu"
             />
+            <button
+              type="button"
+              onClick={() => setManageCatalog(true)}
+              className="h-9 px-3 text-base font-medium text-blue-700 bg-white border border-gray-300 rounded hover:bg-sky-50 transition"
+            >
+              Quản lý danh mục
+            </button>
             <select
               value={filterTrangThai}
               onChange={(e) => setFilterTrangThai(e.target.value)}
@@ -1854,7 +1858,7 @@ export default function VatLieuTable() {
                   value={form.loaiVatLieu}
                   onChange={(v) => onChange("loaiVatLieu", v)}
                   options={optLoai}
-                  onAddNew={addOpt(setOptLoai)}
+                  onAddNew={addCatalogOption("loaiVatLieu", optLoai)}
                   placeholder="Chọn loại vật liệu..."
                 />
               </Box>
@@ -1864,11 +1868,17 @@ export default function VatLieuTable() {
                   value={form.nhomVatLieu}
                   onChange={(v) => onChange("nhomVatLieu", v)}
                   options={optNhom}
-                  onAddNew={addOpt(setOptNhom)}
+                  onAddNew={addCatalogOption("nhomVatLieu", optNhom)}
                   placeholder="Chọn nhóm vật liệu..."
                 />
               </Box>
             </Box>
+
+            <FormControlLabel
+              control={<Checkbox size="small" checked={form.laPhuKienImplant}
+                onChange={(e) => onChange("laPhuKienImplant", e.target.checked)} />}
+              label="Phụ kiện implant"
+            />
 
             {/* Tồn kho & giá */}
             <Divider />
@@ -1985,6 +1995,10 @@ export default function VatLieuTable() {
           </Button>
         </DialogActions>
       </Dialog>
+      {manageCatalog && (
+        <DanhMucPhanLoaiDialog fields={vatLieuCatalogFields} catalog={catalog}
+          onClose={() => setManageCatalog(false)} />
+      )}
       {/* ===== MODAL THÊM NHANH NHÀ CUNG CẤP ===== */}
       <Dialog
         open={openNccModal}
