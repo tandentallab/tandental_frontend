@@ -76,59 +76,6 @@ const getInitials = (name = "?") =>
     .join("")
     .toUpperCase();
 
-// Số ngày (theo lịch) tính từ ngày nhận đơn gần nhất đến hôm nay
-const getSoNgayTuDonCuoi = (ngayDonCuoi) => {
-  if (!ngayDonCuoi) return null;
-  const d = new Date(ngayDonCuoi);
-  if (Number.isNaN(d.getTime())) return null;
-  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
-  return Math.max(0, Math.round((startOf(new Date()) - startOf(d)) / 86400000));
-};
-
-// Ngưỡng cảnh báo nha khoa lâu chưa gửi đơn (đồng bộ với backend)
-const NGUONG_NGAY_CHUA_GUI_DON = 10;
-
-// Circle hiển thị số ngày kể từ đơn hàng cuối: xanh < 10, đỏ ≥ 10
-function DonCuoiBadge({ ngayDonCuoi, size = 26 }) {
-  const soNgay = getSoNgayTuDonCuoi(ngayDonCuoi);
-  const color =
-    soNgay === null
-      ? "#94a3b8"
-      : soNgay < NGUONG_NGAY_CHUA_GUI_DON
-        ? "#16a34a"
-        : "#ef4444";
-  const title =
-    soNgay === null
-      ? "Chưa có đơn hàng"
-      : `Đơn cuối: ${new Date(ngayDonCuoi).toLocaleDateString("vi-VN")} (${soNgay} ngày trước)`;
-
-  return (
-    <Tooltip title={title} arrow>
-      <Box
-        component="span"
-        sx={{
-          flexShrink: 0,
-          width: size,
-          height: size,
-          minWidth: size,
-          borderRadius: "50%",
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          border: `2px solid ${color}`,
-          color,
-          backgroundColor: `${color}14`,
-          fontSize: soNgay !== null && soNgay > 99 ? 9 : 11,
-          fontWeight: 700,
-          lineHeight: 1,
-        }}
-      >
-        {soNgay === null ? "—" : soNgay > 999 ? "999+" : soNgay}
-      </Box>
-    </Tooltip>
-  );
-}
-
 // =====================================================
 // FilterBar — thanh lọc tách riêng khỏi bảng chính.
 // Ô nhập/select dùng state CỤC BỘ của component này, nên gõ phím
@@ -394,9 +341,6 @@ function NhaKhoaDetailDrawer({ open, onClose, nhaKhoa, onEdit, onDelete }) {
                 >
                   {ten}
                 </Typography>
-                <Box sx={{ bgcolor: "#fff", borderRadius: "50%", display: "inline-flex" }}>
-                  <DonCuoiBadge ngayDonCuoi={nhaKhoa.ngayDonCuoi} size={28} />
-                </Box>
               </Stack>
               <Typography variant="caption" sx={{ opacity: 0.8 }}>
                 ID: {nhaKhoa._id}
@@ -817,7 +761,6 @@ export default function NhaKhoaTable() {
                           >
                             {ten}
                           </Typography>
-                          <DonCuoiBadge ngayDonCuoi={item.ngayDonCuoi} size={24} />
                         </Stack>
                       </TableCell>
 
@@ -950,7 +893,6 @@ export default function NhaKhoaTable() {
                       >
                         {ten}
                       </Typography>
-                      <DonCuoiBadge ngayDonCuoi={item.ngayDonCuoi} size={24} />
                     </Box>
 
                     <IconButton
