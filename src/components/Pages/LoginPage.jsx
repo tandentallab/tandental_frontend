@@ -7,7 +7,7 @@ import { login } from "../../redux/slices/authSlice";
 import { api, API_URL } from "../../config/api";
 import { getDefaultPathForUser } from "../../config/permissions";
 
-export default function LoginPage() {
+export default function LoginPage({ onStartLogin }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { loading, error, isAuthenticated, user } = useSelector(
@@ -74,6 +74,7 @@ export default function LoginPage() {
       Password: form.Password,
     };
     try {
+      onStartLogin?.();
       const result = await dispatch(login(payload)).unwrap();
     } catch (err) {
       console.log("❌ Lỗi đăng nhập:", err);

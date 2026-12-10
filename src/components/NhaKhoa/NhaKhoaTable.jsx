@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../config/api";
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import {
   exportBangGiaRiengToExcel,
   exportDanhSachNhaKhoaToExcel,
@@ -654,7 +655,7 @@ export default function NhaKhoaTable() {
         appliedProvince={appliedProvince}
         onApply={handleApplyFilter}
         onClearProvince={handleClearProvince}
-        onExportList={() => exportDanhSachNhaKhoaToExcel(filteredData)}
+        onExportList={() => exportDanhSachNhaKhoaToExcel(filteredData).catch(reportExcelExportError)}
         onOpenExportPrice={() => setOpenExport(true)}
         onRefresh={() => dispatch(fetchNhaKhoa())}
       />

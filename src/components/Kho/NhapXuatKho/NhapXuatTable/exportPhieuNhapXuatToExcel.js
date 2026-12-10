@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import { createExcelWorkbook } from "../../../../utils/createExcelWorkbook";
 import { saveAs } from "file-saver";
 import { api } from "../../../../config/api";
 import dayjs from "dayjs";
@@ -314,7 +314,7 @@ export async function exportPhieuNhapXuatToExcel(nhapParams, xuatParams, filterM
     const vatLieuNhap = aggregateVatLieu(nhapData);
     const vatLieuXuat = aggregateVatLieu(xuatData);
 
-    const workbook = new ExcelJS.Workbook();
+    const workbook = await createExcelWorkbook();
     workbook.creator = "Hệ thống quản lý kho";
     workbook.created = new Date();
 

@@ -868,6 +868,7 @@ export default function VatLieuTable() {
   // độc lập với lazy-loading của danh sách vatLieu bên dưới.
   useEffect(() => {
     dispatch(fetchVatLieuTuyChon());
+    dispatch(fetchNhaCungCap());
   }, [dispatch]);
 
   // Load trang 1 mỗi khi filter thay đổi (debounce search)
@@ -1133,7 +1134,7 @@ export default function VatLieuTable() {
       const res = await api.get("/kho/vat-lieu", {
         params: { ...currentFilters, limit: -1 },
       });
-      exportDanhSachVatLieuToExcel(res.data?.data || []);
+      await exportDanhSachVatLieuToExcel(res.data?.data || []);
     } catch (err) {
       toast.error(err.response?.data?.message || "Có lỗi khi xuất Excel");
     } finally {

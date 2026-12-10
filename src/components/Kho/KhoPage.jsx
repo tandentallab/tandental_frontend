@@ -2,9 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
-  fetchVatLieu,
   fetchVatLieuThongKe,
-  fetchNhaCungCap,
   setVatLieuFilters,
   resetVatLieuFilters,
 } from "../../redux/slices/khoSlice";
@@ -40,9 +38,7 @@ export default function KhoPage() {
   };
 
   useEffect(() => {
-    dispatch(fetchVatLieu());
     dispatch(fetchVatLieuThongKe());
-    dispatch(fetchNhaCungCap());
   }, [dispatch]);
 
   // Lấy trực tiếp từ API thống kê (tính trên toàn bộ collection ở backend)

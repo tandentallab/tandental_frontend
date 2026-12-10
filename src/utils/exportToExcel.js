@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook } from "./createExcelWorkbook";
 import { saveAs } from 'file-saver';
 import { api, API_URL } from '../config/api';
 import { tinhLuong } from './tinhLuong';
@@ -53,7 +53,7 @@ const formatDateSafe = (value) => {
 const toFileDateSafe = (value) => formatDateSafe(value).replaceAll('/', '-');
 
 export const exportHoaDonToExcel = async (hoaDon, nhaKhoaInfo) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Hóa Đơn');
 
   // Khai báo lại 13 cột khớp với bảng hiển thị trên Web
@@ -304,7 +304,7 @@ export const exportPhieuThuToExcel = async (
   phieuThuList = [],
   { fromDate = "", toDate = "", nhaKhoaName = "Tất cả" } = {}
 ) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet("Phiếu thu");
 
   worksheet.columns = [
@@ -416,7 +416,7 @@ export const exportHoaDonListToExcel = async (
   hoaDonList = [],
   { fromDate = "", toDate = "", nhaKhoaName = "Tất cả" } = {}
 ) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Danh sách Hóa Đơn');
 
   worksheet.columns = [
@@ -535,7 +535,7 @@ export const exportDonHangListToExcel = async (
     return from || to;
   };
 
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet("Danh sách đơn hàng");
 
   worksheet.columns = [
@@ -687,7 +687,7 @@ export const exportDonHangListToExcel = async (
 };
 
 export const exportBangLuongToExcel = async (salaryData, thang, nam) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Bảng Lương');
 
   // Column widths
@@ -902,7 +902,7 @@ export const exportBangLuongToExcel = async (salaryData, thang, nam) => {
 };
 
 export const exportBangGiaRiengToExcel = async (nhaKhoaInfo, bangGiaData = []) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Bảng Giá Riêng');
 
   worksheet.columns = [
@@ -994,7 +994,7 @@ export const exportBangGiaRiengToExcel = async (nhaKhoaInfo, bangGiaData = []) =
 };
 
 export const exportKeHoachGiaoHangToExcel = async (filteredOrders, formatSingleSanPham) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Kế Hoạch Giao Hàng');
 
   // ===== PHẦN ĐẦU =====
@@ -1129,7 +1129,7 @@ export const exportKeHoachGiaoHangToExcel = async (filteredOrders, formatSingleS
 // Đơn hẹn lại: 2 mục "Hẹn đến ..." và "... hẹn đi" trên cùng 1 sheet
 // sections: [{ title, rows }]; mỗi row đã có henGiaoCu, henGiaoMoi, lyDoHenLaiDong
 export const exportDonHenLaiToExcel = async (sections, rangeLabel, formatSingleSanPham) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Đơn Hẹn Lại');
   const company = await getCompanyInfo();
 
@@ -1216,7 +1216,7 @@ export const exportDonHenLaiToExcel = async (sections, rangeLabel, formatSingleS
 };
 
 export const exportDanhSachNhaKhoaToExcel = async (data) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Danh Sách Nha Khoa');
 
   worksheet.mergeCells('A1:G1');
@@ -1291,7 +1291,7 @@ export const exportDanhSachNhaKhoaToExcel = async (data) => {
 };
 
 export const exportDanhSachNguoiLienHeToExcel = async (data) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Danh Sách Người Liên Hệ');
 
   worksheet.mergeCells('A1:E1');
@@ -1361,7 +1361,7 @@ export const exportDanhSachNguoiLienHeToExcel = async (data) => {
 };
 
 export const exportDanhSachBenhNhanToExcel = async (data) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const worksheet = workbook.addWorksheet('Danh Sách Bệnh Nhân');
 
   worksheet.mergeCells('A1:D1');

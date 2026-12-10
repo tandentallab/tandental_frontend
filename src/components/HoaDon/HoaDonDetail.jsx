@@ -5,6 +5,7 @@ import { fetchHoaDonById, updateHoaDon, deleteHoaDon, resetEditedHoaDonIds } fro
 import { fetchNhaKhoa } from "../../redux/slices/nhaKhoaSlice";
 import { fetchPhieuThuByHoaDon } from "../../redux/slices/phieuThuSlice";
 import { X, Printer, FileDown, Save, Upload, Trash2 } from "lucide-react";
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import { exportHoaDonToExcel } from "../../utils/exportToExcel";
 import HoaDonDetailTable from "./HoaDonDetailTable";
 import PhieuThuModal from "../PhieuThu/PhieuThuModal";
@@ -883,7 +884,7 @@ const HoaDonDetail = () => {
             <span className="hidden sm:inline">{dangXuatPdf ? "Đang xuất..." : "Xuất PDF"}</span>
           </button>
           <button
-            onClick={() => exportHoaDonToExcel(hoaDon)}
+            onClick={() => exportHoaDonToExcel(hoaDon).catch(reportExcelExportError)}
             className="hidden md:flex items-center gap-1.5 px-4 py-2 border border-gray-300 rounded-2xl text-[13px] font-bold text-gray-600 hover:bg-gray-50 transition-colors"
           >
             <FileDown className="w-4 h-4" /> Xuất excel
@@ -893,7 +894,7 @@ const HoaDonDetail = () => {
             <Printer className="w-4 h-4" />
           </button>
           <button
-            onClick={() => exportHoaDonToExcel(hoaDon)}
+            onClick={() => exportHoaDonToExcel(hoaDon).catch(reportExcelExportError)}
             className="flex md:hidden items-center justify-center w-9 h-9 border border-gray-300 rounded-2xl text-gray-600 hover:bg-gray-50 transition-colors"
           >
             <FileDown className="w-4 h-4" />

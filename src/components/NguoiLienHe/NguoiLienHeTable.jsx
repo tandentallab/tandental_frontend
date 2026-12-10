@@ -48,6 +48,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import DownloadIcon from "@mui/icons-material/Download";
 import NguoiLienHeUpdateModal from "./NguoiLienHeUpdateModal";
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import { exportDanhSachNguoiLienHeToExcel } from "../../utils/exportToExcel";
 
 // =====================================================
@@ -409,7 +410,7 @@ export default function NguoiLienHeTable() {
 
           <Tooltip title="Xuất excel danh sách">
             <IconButton
-              onClick={() => exportDanhSachNguoiLienHeToExcel(filteredData)}
+              onClick={() => exportDanhSachNguoiLienHeToExcel(filteredData).catch(reportExcelExportError)}
             >
               <DownloadIcon />
             </IconButton>

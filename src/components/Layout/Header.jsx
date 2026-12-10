@@ -29,12 +29,11 @@ import { hasRouteAccess } from "../../config/permissions";
 import { toast } from "sonner";
 import GhiChuAddModal from "../GhiChu/GhiChuAddModal";
 
-const Header = ({ onToggleSidebar }) => {
+const Header = ({ company, onToggleSidebar }) => {
   const { isAuthenticated, user } = useSelector(getAuthSelector);
   const navigate = useNavigate();
 
   // States
-  const [company, setCompany] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -49,20 +48,6 @@ const Header = ({ onToggleSidebar }) => {
     }
     return `${baseUrl}${path}`;
   };
-
-  useEffect(() => {
-    const fetchCompany = async () => {
-      try {
-        const res = await api.get('/cong-ty');
-        if (res.data && res.data.data) {
-          setCompany(res.data.data);
-        }
-      } catch (e) {
-        console.error("Lỗi lấy thông tin công ty:", e);
-      }
-    };
-    fetchCompany();
-  }, []);
 
   // Khởi tạo state chỉ chứa donHang
   const [results, setResults] = useState({
@@ -250,7 +235,6 @@ const Header = ({ onToggleSidebar }) => {
       const res = await api.patch(`/ghi-chu/${id}/trang-thai`, { trangThai: "Đã hoàn thành" });
       if (res.data?.success) {
         toast.success("Đã hoàn thành ghi chú!");
-        fetchTodos();
         window.dispatchEvent(new CustomEvent("refresh-ghi-chu"));
       }
     } catch (error) {

@@ -41,7 +41,6 @@ import BadgeIcon from "@mui/icons-material/Badge";
 
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { api } from "../../config/api";
 import { hasRouteAccess } from "../../config/permissions";
 import {
   MAIN_MENU,
@@ -73,25 +72,9 @@ const ICON_COLOR_PALETTE = [
 const CUSTOMER_GROUP_COLOR = "#8b5cf6"; // violet — nhóm "Quản lý khách hàng"
 const SETTING_GROUP_COLOR = "#64748b"; // slate — nhóm "Thiết lập"
 
-const Sidebar = ({ collapsed }) => {
+const Sidebar = ({ company, collapsed }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [company, setCompany] = useState(null);
-
-  useEffect(() => {
-    const fetchCompany = async () => {
-      try {
-        const res = await api.get("/cong-ty");
-        if (res.data && res.data.data) {
-          setCompany(res.data.data);
-        }
-      } catch (e) {
-        console.error("Lỗi lấy thông tin công ty:", e);
-      }
-    };
-    fetchCompany();
-  }, []);
-
   // 1. LOGIC LẤY THÔNG TIN USER TỪ FILE 1
   const auth = useSelector((state) => state.auth);
   const currentUser = auth?.user;

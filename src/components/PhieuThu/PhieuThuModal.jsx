@@ -88,8 +88,8 @@ export default function PhieuThuModal({ open, onClose, onSuccess, initialNhaKhoa
   }, [hoaDonChuaThanhToan]);
 
   useEffect(() => {
-    dispatch(fetchNhaKhoa());
-  }, [dispatch]);
+    if (open) dispatch(fetchNhaKhoa());
+  }, [dispatch, open]);
 
   useEffect(() => {
     if (open && initialNhaKhoaId) {

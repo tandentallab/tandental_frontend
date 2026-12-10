@@ -1,6 +1,6 @@
 // utils/exportKhoToExcel.js
 // Cần cài: npm install exceljs file-saver
-import ExcelJS from "exceljs";
+import { createExcelWorkbook } from "../../utils/createExcelWorkbook";
 import { saveAs } from "file-saver";
 import dayjs from "dayjs";
 
@@ -9,7 +9,7 @@ import dayjs from "dayjs";
  * @param {Array} vatLieuList - mảng vật liệu (đã populate nhaCungCap)
  */
 export const exportDanhSachVatLieuToExcel = async (vatLieuList = []) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   workbook.creator = "Hệ thống quản lý kho";
   workbook.created = new Date();
 
@@ -159,7 +159,7 @@ export const exportDanhSachVatLieuToExcel = async (vatLieuList = []) => {
  * @param {Array} nhaCungCapList
  */
 export const exportDanhSachNhaCungCapToExcel = async (nhaCungCapList = []) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const sheet = workbook.addWorksheet("Nhà cung cấp");
 
   sheet.mergeCells("A1:E1");

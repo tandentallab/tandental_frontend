@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import { createExcelWorkbook } from "../../utils/createExcelWorkbook";
 
 /**
  * Xuất file Excel "Lịch sử lương căn bản" dạng pivot, có định dạng đẹp:
@@ -40,7 +40,7 @@ const thinBorder = {
 };
 
 export const exportLichSuLuongToExcel = async (rows, columns, rangeLabel) => {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   workbook.creator = "Bảng lương";
   workbook.created = new Date();
 

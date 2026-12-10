@@ -6,6 +6,7 @@ import Header from "../Layout/Header";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { getAuthSelector } from "../../redux/selector";
+import { api } from "../../config/api";
 import {
   getDefaultPathForUser,
   hasRouteAccess,
@@ -59,10 +60,26 @@ const Dashboard = () => {
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
   const [collapsed, setCollapsed] = useState(false);
-  const { user } = useSelector(getAuthSelector);
+  const { user, token } = useSelector(getAuthSelector);
+  const [company, setCompany] = useState(null);
   const location = useLocation();
   const isPrintPage = /\/(print|delivery-note)$/.test(location.pathname);
   const fallbackPath = getDefaultPathForUser(user);
+
+  useEffect(() => {
+    setCompany(null);
+    if (isPrintPage) return;
+
+    const controller = new AbortController();
+    api.get("/cong-ty", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setCompany(data?.data ?? null);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) console.error("Lỗi lấy thông tin công ty:", error);
+      });
+    return () => controller.abort();
+  }, [isPrintPage, token]);
 
   // Calculate responsive header height
   const getHeaderMarginTop = () => {
@@ -95,9 +112,9 @@ const Dashboard = () => {
   return (
     <Box sx={{ display: "flex" }}>
       {!isPrintPage && (
-        <Header onToggleSidebar={() => setCollapsed(!collapsed)} />
+        <Header company={company} onToggleSidebar={() => setCollapsed(!collapsed)} />
       )}
-      {!isPrintPage && <Sidebar collapsed={collapsed} />}
+      {!isPrintPage && <Sidebar company={company} collapsed={collapsed} />}
       <Box
         component="main"
         className="bg-gray-100"

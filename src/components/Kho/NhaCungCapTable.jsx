@@ -1,5 +1,5 @@
 // pages/Kho/NhaCungCapTable.jsx
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchNhaCungCap,
@@ -8,6 +8,7 @@ import {
 } from "../../redux/slices/khoSlice";
 import { api } from "../../config/api";
 import { toast } from "sonner";
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import { exportDanhSachNhaCungCapToExcel } from "./exportKhoToExcel";
 
 import {
@@ -53,6 +54,10 @@ export default function NhaCungCapTable() {
     (state) => state.kho
   );
   const { search } = nhaCungCapFilters;
+
+  useEffect(() => {
+    dispatch(fetchNhaCungCap());
+  }, [dispatch]);
 
   // Wrapper setter — ghi vào Redux để giữ lại khi unmount
   const setSearch = (v) => dispatch(setNhaCungCapFilters({ search: v }));
@@ -173,7 +178,7 @@ export default function NhaCungCapTable() {
           </Tooltip>
 
           <button
-            onClick={() => exportDanhSachNhaCungCapToExcel(filteredData)}
+            onClick={() => exportDanhSachNhaCungCapToExcel(filteredData).catch(reportExcelExportError)}
             title="Xuất Excel danh sách nhà cung cấp"
             className="px-3 py-1.5 rounded-lg bg-[#29b6f6] hover:bg-[#0091ea] text-white text-base font-medium flex items-center gap-1 transition"
           >

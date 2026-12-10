@@ -47,6 +47,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { fetchBenhNhan } from "../../redux/slices/benhNhanSlice";
 import BenhNhanModal from "./BenhNhanModal";
 import BenhNhanUpdateModal from "./BenhNhanUpdateModal";
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import { exportDanhSachBenhNhanToExcel } from "../../utils/exportToExcel";
 
 // =====================================================
@@ -447,7 +448,7 @@ export default function BenhNhanTable() {
 
           <Tooltip title="Xuất excel danh sách">
             <IconButton
-              onClick={() => exportDanhSachBenhNhanToExcel(filteredData)}
+              onClick={() => exportDanhSachBenhNhanToExcel(filteredData).catch(reportExcelExportError)}
             >
               <DownloadIcon />
             </IconButton>

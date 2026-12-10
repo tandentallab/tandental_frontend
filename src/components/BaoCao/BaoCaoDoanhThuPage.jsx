@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import SearchIcon from '@mui/icons-material/Search';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, reportExcelExportError } from "../../utils/createExcelWorkbook";
 import { saveAs } from 'file-saver';
 import { fetchBaoCaoDoanhThuThang } from '../../redux/slices/baoCaoSlice';
 import BaoCaoDoanhThuTable from './BaoCaoDoanhThuTable';
@@ -24,7 +24,7 @@ const NAM_LIST = Array.from({ length: currentYear - BASE_YEAR + 1 }, (_, i) => B
 
 // ─── Excel export ─────────────────────────────────────────────────────────────
 async function exportToExcel(data, notes, thang, nam) {
-    const wb = new ExcelJS.Workbook();
+    const wb = await createExcelWorkbook();
     const ws = wb.addWorksheet(`THANG ${String(thang).padStart(2, '0')} ${nam}`);
 
     const COLS = 7;
@@ -133,7 +133,7 @@ export default function BaoCaoDoanhThuPage() {
         catch (err) { console.error(err); }
     }, [dispatch, thang, nam]);
 
-    const handleExport = () => { if (data) exportToExcel(data, notes, thang, nam); };
+    const handleExport = () => { if (data) exportToExcel(data, notes, thang, nam).catch(reportExcelExportError); };
 
     const hasData = !!data?.chiTiet;
 

@@ -1,3 +1,4 @@
+import { reportExcelExportError } from "../../utils/createExcelWorkbook";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -486,7 +487,7 @@ const DonHenLaiPage = () => {
       ],
       rangeLabel,
       formatSingleSanPham
-    );
+    ).catch(reportExcelExportError);
 
   const handlePrint = () => window.print();
 
