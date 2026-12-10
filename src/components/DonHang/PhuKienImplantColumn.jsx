@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../config/api";
 
-export default function PhuKienImplantColumn({ enabled, selected, reserved, onChange }) {
+export default function PhuKienImplantColumn({ enabled, selected, reserved, onSelect }) {
     const [catalog, setCatalog] = useState(null);
     const [search, setSearch] = useState("");
     const [error, setError] = useState(false);
@@ -22,13 +22,13 @@ export default function PhuKienImplantColumn({ enabled, selected, reserved, onCh
 
     const available = (vatLieu) => vatLieu.soLuong + (reserved.find((item) => item.vatLieu === vatLieu._id)?.soLuong || 0);
     const searchTerm = search.trim().toLocaleLowerCase("vi");
-    const filteredCatalog = catalog?.filter(({ tenVatLieu, maVatLieu }) =>
+    const filteredCatalog = catalog?.filter(({ _id, tenVatLieu, maVatLieu }) =>
+        !selected.some((item) => item.vatLieu === _id) &&
         `${tenVatLieu} ${maVatLieu || ""}`.toLocaleLowerCase("vi").includes(searchTerm)
     );
-    const update = (id, soLuong) => onChange(selected.map((item) => item.vatLieu === id ? { ...item, soLuong } : item));
 
     return (
-        <section className="flex min-h-0 flex-col border-t bg-gray-50 p-3 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0"
+        <section className="flex min-h-0 flex-col border-t bg-gray-50 p-3 lg:border-l lg:border-t-0"
             aria-label="Phụ kiện implant">
             <h4 className="mb-2 font-semibold text-gray-700">Phụ kiện implant</h4>
             {enabled && (
@@ -44,41 +44,27 @@ export default function PhuKienImplantColumn({ enabled, selected, reserved, onCh
                     )}
                     {catalog === null && !error && <p role="status" className="text-sm">Đang tải vật liệu…</p>}
                     {filteredCatalog?.map((vatLieu) => {
-                        const isSelected = selected.some((item) => item.vatLieu === vatLieu._id);
-                        const canSelect = available(vatLieu) >= 1;
+                        const stock = available(vatLieu);
                         return (
-                            <label key={vatLieu._id} className="flex items-center gap-2 border-b py-2 text-sm">
-                                <input type="checkbox" checked={isSelected} disabled={!isSelected && !canSelect}
-                                    onChange={(event) => onChange(event.target.checked
-                                        ? [...selected, { vatLieu: vatLieu._id, tenVatLieu: vatLieu.tenVatLieu, donViTinh: vatLieu.donViTinh, soLuong: 1 }]
-                                        : selected.filter((item) => item.vatLieu !== vatLieu._id))} />
+                            <button key={vatLieu._id} type="button" disabled={stock < 1}
+                                aria-label={`Chọn phụ kiện implant ${vatLieu.tenVatLieu}`}
+                                onClick={() => onSelect(vatLieu)}
+                                className="flex w-full items-center gap-2 border-b py-2 text-left text-sm hover:bg-gray-100 disabled:opacity-60">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2}
+                                        stroke="currentColor" className="h-4 w-4 rotate-180" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                    </svg>
+                                </span>
                                 <span className="min-w-0 flex-1 break-words">{vatLieu.tenVatLieu}</span>
-                                <span className="shrink-0 text-xs text-gray-500">Có thể dùng {available(vatLieu)}</span>
-                            </label>
+                                <span className="shrink-0 text-xs text-gray-500">Có thể dùng {stock}</span>
+                            </button>
                         );
                     })}
                     {filteredCatalog?.length === 0 && <p className="text-sm text-gray-500">Không có phụ kiện phù hợp.</p>}
                 </>
             )}
-            {selected.length > 0 && (
-                <div className="mt-3 border-t pt-2">
-                    <h5 className="text-sm font-medium text-gray-600">{enabled ? "Đã chọn" : "Đang cho mượn"}</h5>
-                    {selected.map((item) => (
-                        <div key={item.vatLieu} className="flex items-center gap-2 py-1 text-sm">
-                            <span className="min-w-0 flex-1 break-words">{item.tenVatLieu}</span>
-                            {enabled ? <>
-                                <input type="number" min={1} step={1} value={item.soLuong}
-                                    aria-label={`Số lượng implant ${item.tenVatLieu}`}
-                                    onChange={(event) => update(item.vatLieu, event.target.value)}
-                                    className="w-14 rounded border px-1 text-center" />
-                                <button type="button" className="text-red-600 hover:underline"
-                                    aria-label={`Bỏ phụ kiện implant ${item.tenVatLieu}`}
-                                    onClick={() => onChange(selected.filter((other) => other.vatLieu !== item.vatLieu))}>Bỏ</button>
-                            </> : <span>{item.soLuong}</span>}
-                        </div>
-                    ))}
-                </div>
-            )}
+            {!enabled && <p className="text-sm text-gray-500">Các phụ kiện đang cho mượn được hiển thị ở cột giữa.</p>}
         </section>
     );
 }

@@ -8,6 +8,8 @@ const normalizeName = (name) => name.trim().normalize('NFC').toLocaleLowerCase('
 
 const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant }) => {
     const [implant, setImplant] = useState(initialImplant);
+    const [lastAddedImplant, setLastAddedImplant] = useState(null);
+    const implantShown = implantEnabled ? implant : reservedImplant;
     const showImplant = implantEnabled || reservedImplant.length > 0;
     const [catalog, setCatalog] = useState([]);
     const [selectedList, setSelectedList] = useState(initialSelected);
@@ -52,6 +54,11 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
 
     const updateSelected = (index, updates) => {
         setSelectedList((items) => items.map((item, i) => i === index ? { ...item, ...updates } : item));
+    };
+
+    const addImplant = ({ _id, tenVatLieu, donViTinh }) => {
+        setImplant((items) => [...items, { vatLieu: _id, tenVatLieu, donViTinh, soLuong: 1 }]);
+        setLastAddedImplant(_id);
     };
 
     const filteredCatalog = catalog.filter(({ tenPhuKien }) =>
@@ -152,19 +159,19 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                         )}
                     </div>
 
-                    {/* Cột phải */}
-                    <div className="min-w-0 flex-1 flex flex-col p-4 bg-white">
+                    {/* Cột phụ kiện đã chọn */}
+                    <div className={`min-w-0 flex-1 flex flex-col p-4 bg-white ${showImplant ? "lg:w-[416px] lg:flex-none" : ""}`}>
                         <div className="flex text-base font-semibold text-gray-600 border-b pb-2 mb-2">
                             <div className="w-12 text-center">S.L</div>
-                            <div className="flex-1">{showImplant ? "Phụ kiện đơn hàng" : "Phụ kiện"}</div>
+                            <div className="flex-1">{showImplant ? "Phụ kiện đã chọn" : "Phụ kiện"}</div>
                             <div className="w-40 text-center">Sở hữu</div>
                             <div className="w-8"></div>
                         </div>
                         <div className="flex-1 overflow-y-auto">
-                            {selectedList.length === 0 ? (
+                            {selectedList.length === 0 && implantShown.length === 0 && (
                                 <div className="text-center text-gray-400 mt-10 text-base">Vui lòng chọn</div>
-                            ) : (
-                                selectedList.map((item, idx) => (
+                            )}
+                            {selectedList.map((item, idx) => (
                                     <div key={idx} className="flex items-center text-base py-3 border-b border-gray-50 hover:bg-gray-50">
                                         <div className="w-12 flex justify-center">
                                             <input
@@ -177,7 +184,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                                 className="w-10 text-center border-b border-gray-300 focus:border-blue-500 outline-none font-medium bg-transparent"
                                             />
                                         </div>
-                                        <div className="flex-1 text-gray-800 font-medium">{item.tenPhuKien}</div>
+                                        <div className="min-w-0 flex-1 break-words text-gray-800 font-medium">{item.tenPhuKien}</div>
 
                                         <div className="w-40 flex justify-center gap-4">
                                             <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
@@ -206,15 +213,43 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                             <DeleteIcon />
                                         </button>
                                     </div>
-                                ))
-                            )}
+                            ))}
+                            {implantShown.map((item) => (
+                                <div key={item.vatLieu} className="flex items-center border-b border-gray-50 py-3 text-base hover:bg-gray-50">
+                                    <div className="flex w-12 shrink-0 justify-center">
+                                        {implantEnabled ? (
+                                            <input type="number" min={1} step={1} value={item.soLuong}
+                                                autoFocus={lastAddedImplant === item.vatLieu}
+                                                aria-label={`Số lượng implant ${item.tenVatLieu}`}
+                                                onFocus={(event) => event.currentTarget.select()}
+                                                onChange={(event) => setImplant((items) => items.map((entry) =>
+                                                    entry.vatLieu === item.vatLieu ? { ...entry, soLuong: event.target.value } : entry
+                                                ))}
+                                                className="w-10 border-b border-gray-300 bg-transparent text-center font-medium outline-none focus:border-blue-500" />
+                                        ) : item.soLuong}
+                                    </div>
+                                    <div className="min-w-0 flex-1 break-words font-medium text-gray-800">{item.tenVatLieu}</div>
+                                    <div className="w-40 shrink-0 text-center text-sm text-blue-700">
+                                        {implantEnabled ? "Implant · Lab" : "Implant · Đang cho mượn"}
+                                    </div>
+                                    <div className="w-8 shrink-0 text-center">
+                                        {implantEnabled && (
+                                            <button type="button" className="text-gray-400 hover:text-red-500"
+                                                aria-label={`Bỏ phụ kiện implant ${item.tenVatLieu}`}
+                                                onClick={() => setImplant((items) => items.filter((entry) => entry.vatLieu !== item.vatLieu))}>
+                                                <DeleteIcon />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </div>
                     {showImplant && (
-                        <div className="shrink-0 lg:overflow-y-auto">
+                        <div className="shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
                             <PhuKienImplantColumn enabled={implantEnabled}
-                                selected={implantEnabled ? implant : reservedImplant}
-                                reserved={reservedImplant} onChange={setImplant} />
+                                selected={implantShown}
+                                reserved={reservedImplant} onSelect={addImplant} />
                         </div>
                     )}
                 </div>
