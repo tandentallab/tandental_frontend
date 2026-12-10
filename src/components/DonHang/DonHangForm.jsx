@@ -1717,7 +1717,7 @@ const DonHangForm = () => {
                       <DanhSachPhuKien
                         phuKienDaChon={formData.danhSachPhuKien}
                         setPhuKienDaChon={(data) =>
-                          setFormData({ ...formData, danhSachPhuKien: data })
+                          setFormData((prev) => ({ ...prev, danhSachPhuKien: data }))
                         }
                       />
                     </div>
@@ -2144,7 +2144,7 @@ const RightSidePanel = ({
             <DanhSachPhuKien
               phuKienDaChon={formData.danhSachPhuKien}
               setPhuKienDaChon={(data) =>
-                setFormData({ ...formData, danhSachPhuKien: data })
+                setFormData((prev) => ({ ...prev, danhSachPhuKien: data }))
               }
             />
           </div>

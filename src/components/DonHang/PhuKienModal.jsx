@@ -1,60 +1,69 @@
-import React, { useState, useEffect } from 'react';
-
+import { useEffect, useState } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
+import { api } from '../../config/api';
 
-const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
-    const allPhuKien = [
-        "Analog", "Cây so màu", "Dấu sơ khởi", "Giá khớp", "Gối sáp",
-        "Hàm khung", "Hàm tháo lắp", "Hàm đối diện", "Khay lấy dấu",
-        "Răng cũ", "Sáp cắn", "Trụ abutment"
-    ];
+const catalogUrl = '/donhang/phu-kien';
+const normalizeName = (name) => name.trim().normalize('NFC').toLocaleLowerCase('vi');
 
+const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
+    const [catalog, setCatalog] = useState([]);
+    const [selectedList, setSelectedList] = useState(initialSelected);
     const [searchTerm, setSearchTerm] = useState('');
-    const [selectedList, setSelectedList] = useState([]);
+    const [managing, setManaging] = useState(false);
+    const [editing, setEditing] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const [reload, setReload] = useState(0);
 
     useEffect(() => {
-        if (isOpen) {
-            setSelectedList([...initialSelected]);
+        const controller = new AbortController();
+        api.get(catalogUrl, { signal: controller.signal })
+            .then(({ data }) => setCatalog(data.data))
+            .catch((err) => {
+                if (!controller.signal.aborted) {
+                    setError(err.response?.data?.message || 'Không tải được danh mục phụ kiện.');
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [reload]);
+
+    const updateCatalog = async (method, item) => {
+        setSaving(true);
+        setError('');
+        const url = item._id ? `${catalogUrl}/${item._id}` : catalogUrl;
+        try {
+            const { data } = await api.request({ method, url, data: { tenPhuKien: item.tenPhuKien } });
+            setCatalog(data.data);
+            setEditing(null);
             setSearchTerm('');
-        }
-    }, [isOpen, initialSelected]);
-
-    if (!isOpen) return null;
-
-    const filteredPhuKien = allPhuKien.filter(pk => pk.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    const handleSelect = (pkName) => {
-        const exist = selectedList.find(item => item.tenPhuKien === pkName);
-        if (!exist) {
-            setSelectedList([...selectedList, { tenPhuKien: pkName, soLuong: 1, soHuu: 'Nha khoa' }]);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Không cập nhật được danh mục phụ kiện.');
+        } finally {
+            setSaving(false);
         }
     };
 
-    const handleRemove = (index) => {
-        const newList = [...selectedList];
-        newList.splice(index, 1);
-        setSelectedList(newList);
+    const updateSelected = (index, updates) => {
+        setSelectedList((items) => items.map((item, i) => i === index ? { ...item, ...updates } : item));
     };
 
-    // Hàm cập nhật Radio Button Sở Hữu
-    const setSoHuu = (index, value) => {
-        const newList = [...selectedList];
-        newList[index].soHuu = value;
-        setSelectedList(newList);
-    };
-
-    const setSoLuong = (index, value) => {
-        const newList = [...selectedList];
-        newList[index].soLuong = Math.max(0, parseInt(value));
-        setSelectedList(newList);
-    };
+    const filteredCatalog = catalog.filter(({ tenPhuKien }) =>
+        normalizeName(tenPhuKien).includes(normalizeName(searchTerm))
+    );
+    const invalidQuantity = selectedList.some(({ soLuong }) =>
+        !Number.isSafeInteger(Number(soLuong)) || Number(soLuong) < 1
+    );
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-[10000] flex justify-center items-center">
-            <div className="bg-white w-[800px] h-[500px] rounded-lg shadow-2xl flex flex-col overflow-hidden">
+            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className="bg-white w-[800px] max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden">
                 <div className="bg-[#00a8ff] text-white px-4 py-3 flex justify-between items-center shrink-0">
                     <h3 className="font-semibold text-lg">Phụ kiện</h3>
-                    <button onClick={onClose} className="text-2xl font-bold hover:text-gray-200 leading-none">&times;</button>
+                    <button type="button" aria-label="Đóng" disabled={saving} onClick={onClose} className="text-2xl font-bold hover:text-gray-200 leading-none">&times;</button>
                 </div>
 
                 <div className="flex flex-1 overflow-hidden">
@@ -68,15 +77,74 @@ const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
                             />
                         </div>
                         <div className="flex-1 overflow-y-auto">
-                            {filteredPhuKien.map((pk, idx) => (
-                                <div key={idx} onClick={() => handleSelect(pk)} className="flex justify-between items-center px-4 py-3 border-b hover:bg-gray-100 cursor-pointer">
-                                    <span className="text-base font-medium text-gray-700">{pk}</span>
-                                    <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-gray-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                            {loading && <p role="status" className="px-4 py-3 text-gray-500">Đang tải danh mục…</p>}
+                            {!loading && !error && filteredCatalog.length === 0 && (
+                                <p className="px-4 py-3 text-gray-500">Không có phụ kiện phù hợp.</p>
+                            )}
+                            {filteredCatalog.map((item) => {
+                                const { _id, tenPhuKien } = item;
+                                const selected = selectedList.some((entry) =>
+                                    normalizeName(entry.tenPhuKien) === normalizeName(tenPhuKien)
+                                );
+                                return managing ? (
+                                    <div key={_id} className="flex items-center justify-between gap-2 border-b px-4 py-3">
+                                        <span className="min-w-0 break-words font-medium text-gray-700">{tenPhuKien}</span>
+                                        <div className="flex shrink-0 gap-2">
+                                            <button type="button" disabled={saving || loading} className="text-blue-600 hover:underline"
+                                                aria-label={`Sửa ${tenPhuKien}`} onClick={() => setEditing(item)}>Sửa</button>
+                                            <button type="button" disabled={saving || loading} className="text-red-600 hover:underline"
+                                                aria-label={`Xóa ${tenPhuKien} khỏi danh mục`} onClick={() => {
+                                                    if (window.confirm(`Xóa “${tenPhuKien}” khỏi danh mục phụ kiện?`)) {
+                                                        updateCatalog('delete', item);
+                                                    }
+                                                }}>Xóa</button>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ) : (
+                                    <button key={_id} type="button" disabled={selected} aria-label={`Chọn ${tenPhuKien}`}
+                                        onClick={() => setSelectedList((items) => [
+                                            ...items, { tenPhuKien, soLuong: 1, soHuu: 'Nha khoa' },
+                                        ])}
+                                        className="flex w-full justify-between items-center gap-2 px-4 py-3 border-b text-left hover:bg-gray-100 disabled:cursor-default">
+                                        <span className="min-w-0 break-words text-base font-medium text-gray-700">{tenPhuKien}</span>
+                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
+                        {error && (
+                            <div role="alert" className="border-t px-3 py-2 text-sm text-red-700">
+                                {error}{' '}
+                                <button type="button" disabled={saving || loading} className="underline" onClick={() => {
+                                    setLoading(true);
+                                    setError('');
+                                    setReload((value) => value + 1);
+                                }}>Tải lại danh mục</button>
+                            </div>
+                        )}
+                        {managing && (
+                            <div className="shrink-0 border-t p-3 text-sm">
+                                {editing ? (
+                                    <>
+                                        <input autoFocus aria-label="Tên phụ kiện" placeholder="Tên phụ kiện"
+                                            maxLength={120} disabled={saving} value={editing.tenPhuKien}
+                                            onChange={(e) => setEditing({ ...editing, tenPhuKien: e.target.value })}
+                                            className="w-full rounded border px-2 py-1.5" />
+                                        <div className="mt-2 flex gap-3">
+                                            <button type="button" disabled={saving || loading || !editing.tenPhuKien.trim()}
+                                                className="font-medium text-blue-600 disabled:opacity-50"
+                                                onClick={() => updateCatalog(editing._id ? 'put' : 'post', editing)}>Lưu phụ kiện</button>
+                                            <button type="button" disabled={saving} onClick={() => setEditing(null)}>Hủy</button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <button type="button" disabled={saving || loading} className="font-medium text-blue-600"
+                                        onClick={() => setEditing({ tenPhuKien: '' })}>+ Thêm phụ kiện</button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* Cột phải */}
@@ -96,9 +164,11 @@ const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
                                         <div className="w-12 flex justify-center">
                                             <input
                                                 type="number"
-                                                min={0}
-                                                value={item.soLuong}
-                                                onChange={(e) => setSoLuong(idx, e.target.value)}
+                                                min={1}
+                                                step={1}
+                                                aria-label={`Số lượng ${item.tenPhuKien}`}
+                                                value={item.soLuong ?? ''}
+                                                onChange={(e) => updateSelected(idx, { soLuong: e.target.value })}
                                                 className="w-10 text-center border-b border-gray-300 focus:border-blue-500 outline-none font-medium bg-transparent"
                                             />
                                         </div>
@@ -110,7 +180,7 @@ const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
                                                     type="radio"
                                                     name={`sohuu-${idx}`}
                                                     checked={item.soHuu === 'Lab'}
-                                                    onChange={() => setSoHuu(idx, 'Lab')}
+                                                    onChange={() => updateSelected(idx, { soHuu: 'Lab' })}
                                                     className="w-4 h-4 text-blue-600 cursor-pointer accent-green-600"
                                                 /> Lab
                                             </label>
@@ -119,15 +189,17 @@ const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
                                                     type="radio"
                                                     name={`sohuu-${idx}`}
                                                     checked={item.soHuu === 'Nha khoa'}
-                                                    onChange={() => setSoHuu(idx, 'Nha khoa')}
+                                                    onChange={() => updateSelected(idx, { soHuu: 'Nha khoa' })}
                                                     className="w-4 h-4 text-blue-600 cursor-pointer accent-green-600"
                                                 /> Nha khoa
                                             </label>
                                         </div>
 
-                                        <div className="w-8 text-center text-gray-400 hover:text-red-500 cursor-pointer" onClick={() => handleRemove(idx)}>
+                                        <button type="button" aria-label={`Bỏ ${item.tenPhuKien} khỏi đơn hàng`}
+                                            className="w-8 text-center text-gray-400 hover:text-red-500"
+                                            onClick={() => setSelectedList((items) => items.filter((_, i) => i !== idx))}>
                                             <DeleteIcon />
-                                        </div>
+                                        </button>
                                     </div>
                                 ))
                             )}
@@ -135,8 +207,21 @@ const PhuKienModal = ({ isOpen, onClose, initialSelected, onSave }) => {
                     </div>
                 </div>
 
-                <div className="p-4 border-t flex justify-end bg-gray-50 shrink-0">
-                    <button onClick={() => { onSave(selectedList); onClose(); }} className="bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full shadow-sm text-base font-bold transition">
+                <div className="p-4 border-t flex items-center justify-between gap-3 bg-gray-50 shrink-0">
+                    <button type="button" disabled={saving} className="text-blue-600 hover:underline"
+                        onClick={() => {
+                            setManaging(!managing);
+                            setEditing(null);
+                        }}>
+                        {managing ? 'Xong quản lý danh mục' : 'Quản lý danh mục'}
+                    </button>
+                    {invalidQuantity && <span role="alert" className="text-sm text-red-700">Số lượng phải là số nguyên từ 1 trở lên.</span>}
+                    <button type="button" disabled={invalidQuantity || saving}
+                        onClick={() => {
+                            onSave(selectedList.map((item) => ({ ...item, soLuong: Number(item.soLuong) })));
+                            onClose();
+                        }}
+                        className="bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full shadow-sm text-base font-bold transition disabled:opacity-50">
                         Đồng ý
                     </button>
                 </div>

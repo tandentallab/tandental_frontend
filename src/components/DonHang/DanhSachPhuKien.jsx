@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import PhuKienModal from './PhuKienModal';
 
-const DanhSachPhuKien = ({ phuKienDaChon, setPhuKienDaChon }) => {
+const DanhSachPhuKien = ({ phuKienDaChon = [], setPhuKienDaChon }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     return (
@@ -12,8 +12,8 @@ const DanhSachPhuKien = ({ phuKienDaChon, setPhuKienDaChon }) => {
                     <span>Phụ kiện <span className="bg-[#00a8ff] text-white rounded-full px-1.5 text-base">{phuKienDaChon.length}</span></span>
                 </div>
 
-                {/* Nút Sở hữu v= mở Modal */}
                 <button
+                    type="button"
                     onClick={() => setIsModalOpen(true)}
                     className="text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1"
                 >
@@ -35,13 +35,13 @@ const DanhSachPhuKien = ({ phuKienDaChon, setPhuKienDaChon }) => {
                 ))}
             </div>
 
-            {/* Gọi Modal Phụ Kiện */}
-            <PhuKienModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                initialSelected={phuKienDaChon}
-                onSave={(newList) => setPhuKienDaChon(newList)}
-            />
+            {isModalOpen && (
+                <PhuKienModal
+                    onClose={() => setIsModalOpen(false)}
+                    initialSelected={phuKienDaChon}
+                    onSave={setPhuKienDaChon}
+                />
+            )}
         </div>
     );
 };
