@@ -88,7 +88,7 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
 
     const isMuon = (fullPhieu?.loai || phieu?.loai) === "Mượn";
     const nhanLabel = isMuon ? "Đã nhận" : "Đã giao";
-    const traLabel = isMuon ? "Đã trả" : "Đã nhận lại";
+    const traLabel = isMuon || fullPhieu?.donHang ? "Đã trả" : "Đã nhận lại";
 
     const daNhan = fullPhieu?.trangThaiNhan === "Đã nhận";
     const daTra = fullPhieu?.trangThaiTra === "Đã trả";
@@ -153,7 +153,8 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
 
     if (!phieu) return null;
 
-    const isLocked = (daNhan || daTra) && user?.quyenSuDung?.ten !== "Admin";
+    const isLocked = Boolean(fullPhieu?.donHang) ||
+        ((daNhan || daTra) && user?.quyenSuDung?.ten !== "Admin");
     const headerBg = isMuon ? "bg-sky-400" : "bg-green-500";
     const headerHoverBg = isMuon ? "hover:bg-sky-500" : "hover:bg-green-600";
 
@@ -304,7 +305,7 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
                                                 : "bg-orange-500 hover:bg-orange-600"
                                                 }`}
                                         >
-                                            {updatingStep ? "Đang cập nhật..." : `Đánh dấu ${nextStepLabel}`}
+                                            {updatingStep ? "Đang cập nhật..." : fullPhieu?.donHang && nextStep === "tra" ? "Trả phụ kiện và hoàn kho" : `Đánh dấu ${nextStepLabel}`}
                                         </button>
                                     ) : (
                                         <div className="flex items-center justify-center gap-2 py-2.5 rounded-lg bg-green-50 border border-green-200 text-base text-green-700">

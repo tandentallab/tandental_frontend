@@ -324,6 +324,10 @@ const DonHangForm = () => {
   const [isDirty, setIsDirty] = useState(false);
   const [showExitWarning, setShowExitWarning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [implantLoan, setImplantLoan] = useState(null);
+  const [implantSelection, setImplantSelection] = useState([]);
+  const [originalImplantIds, setOriginalImplantIds] = useState([]);
+  const [implantDecision, setImplantDecision] = useState(null);
   const markDirty = (field) => {
     if (!isViewOnly || (isInvoiceTimeOnly && field === "henGiao" && canEditDeliveryTime)) {
       setIsDirty(true);
@@ -398,6 +402,11 @@ const DonHangForm = () => {
     ghiChuTaiChinh: "",
     ghiChuSanXuat: "",
   });
+
+  const hasImplant = formData.danhSachSanPham.some(({ sanPham }) =>
+    sanPhamList.find((product) => product._id === sanPham)?.laSanPhamImplant ?? originalImplantIds.includes(sanPham)
+  );
+  const reservedImplant = implantLoan?.items || [];
 
   const fetchSanPhamData = async () => {
     try {
@@ -564,8 +573,14 @@ const DonHangForm = () => {
           }
 
           originalHenGiaoRef.current = dh.henGiao ? toLocalDT(dh.henGiao) : "";
+          const { phuKienImplant, ...order } = dh;
+          setImplantLoan(phuKienImplant || null);
+          setImplantSelection(phuKienImplant?.items || []);
+          setOriginalImplantIds((dh.danhSachSanPham || [])
+            .filter(({ sanPham }) => sanPham?.laSanPhamImplant)
+            .map(({ sanPham }) => sanPham._id));
           setFormData({
-            ...dh,
+            ...order,
             nhaKhoa: dh.nhaKhoa?._id || dh.nhaKhoa,
             bacSi: dh.bacSi?._id || dh.bacSi,
             benhNhan: dh.benhNhan?._id || dh.benhNhan,
@@ -813,7 +828,7 @@ const DonHangForm = () => {
 
   const handleSave = () => {
     if (!canSaveOrder) return;
-    if (isSubmitting) return;
+    if (isSubmitting || implantDecision) return;
     const errors = [];
 
     if (!formData.nhaKhoa) errors.push("Chưa chọn Nha Khoa");
@@ -867,7 +882,7 @@ const DonHangForm = () => {
       return;
     }
 
-    submitDonHang();
+    prepareSubmit();
   };
 
   const handleConfirmLyDoHenLai = () => {
@@ -877,7 +892,40 @@ const DonHangForm = () => {
       return;
     }
     setLyDoHenLaiModal({ open: false, value: "" });
-    submitDonHang({ lyDoHenLai: lyDo });
+    prepareSubmit({ lyDoHenLai: lyDo });
+  };
+
+  const implantVersion = () => ({
+    id: implantLoan?.id ?? null,
+    version: implantLoan?.version,
+  });
+
+  const prepareSubmit = (extraData = {}) => {
+    if (!isInvoiceTimeOnly && originalImplantIds.length > 0 && !hasImplant && implantLoan) {
+      setImplantDecision(extraData);
+      return;
+    }
+    const changed = implantSelection.length !== reservedImplant.length ||
+      implantSelection.some((item) => !reservedImplant.some((saved) =>
+        saved.vatLieu === item.vatLieu && saved.soLuong === item.soLuong
+      ));
+    if (!isInvoiceTimeOnly && hasImplant && changed) {
+      submitDonHang({
+        ...extraData,
+        phuKienImplant: {
+          ...implantVersion(),
+          items: implantSelection.map(({ vatLieu, soLuong }) => ({ vatLieu, soLuong })),
+        },
+      });
+    } else {
+      submitDonHang(extraData);
+    }
+  };
+
+  const chooseImplantAction = (xuLy) => {
+    const extraData = implantDecision;
+    setImplantDecision(null);
+    submitDonHang({ ...extraData, phuKienImplant: { ...implantVersion(), xuLy } });
   };
 
   const submitDonHang = (extraData = {}) => {
@@ -1716,9 +1764,15 @@ const DonHangForm = () => {
                     <div className="sm:w-[350px] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0">
                       <DanhSachPhuKien
                         phuKienDaChon={formData.danhSachPhuKien}
-                        setPhuKienDaChon={(data) =>
-                          setFormData((prev) => ({ ...prev, danhSachPhuKien: data }))
-                        }
+                        implantEnabled={hasImplant && !isViewOnly}
+                        implant={implantSelection}
+                        reservedImplant={reservedImplant}
+                        readOnly={isViewOnly}
+                        setPhuKienDaChon={(data, implant) => {
+                          markDirty();
+                          setFormData((prev) => ({ ...prev, danhSachPhuKien: data }));
+                          setImplantSelection(implant);
+                        }}
                       />
                     </div>
                   </div>
@@ -2048,6 +2102,27 @@ const DonHangForm = () => {
         <QuickAddField label="Quận / Huyện" value={quickAddBenhNhan.form.quanHuyen} placeholder="Bình Thạnh..." onChange={v => setQuickAddBenhNhan(s => ({ ...s, form: { ...s.form, quanHuyen: v } }))} />
         {!formData.nhaKhoa && <p className="text-base text-orange-500">⚠ Vui lòng chọn nha khoa trước</p>}
       </QuickAddModal>
+
+      {implantDecision && ReactDOM.createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="implant-removal-title"
+            className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+            <h3 id="implant-removal-title" className="mb-2 font-bold text-blue-700">Xử lý phụ kiện implant</h3>
+            <p className="text-sm text-gray-600">
+              Đơn hàng không còn sản phẩm implant. Bạn muốn giữ phụ kiện đang cho nha khoa mượn hay xóa và hoàn kho?
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" autoFocus onClick={() => setImplantDecision(null)}
+                className="rounded border px-3 py-1.5 text-sm">Hủy</button>
+              <button type="button" onClick={() => chooseImplantAction("giu")}
+                className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white">Giữ phụ kiện</button>
+              <button type="button" onClick={() => chooseImplantAction("tra")}
+                className="rounded bg-red-600 px-3 py-1.5 text-sm text-white">Xóa và hoàn kho</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Lý do hẹn lại khi dời Hẹn giao */}
       {lyDoHenLaiModal.open && ReactDOM.createPortal(

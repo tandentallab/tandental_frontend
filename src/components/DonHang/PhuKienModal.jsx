@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
+import PhuKienImplantColumn from './PhuKienImplantColumn';
 import { api } from '../../config/api';
 
 const catalogUrl = '/donhang/phu-kien';
 const normalizeName = (name) => name.trim().normalize('NFC').toLocaleLowerCase('vi');
 
-const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
+const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant }) => {
+    const [implant, setImplant] = useState(initialImplant);
+    const showImplant = implantEnabled || reservedImplant.length > 0;
     const [catalog, setCatalog] = useState([]);
     const [selectedList, setSelectedList] = useState(initialSelected);
     const [searchTerm, setSearchTerm] = useState('');
@@ -54,21 +57,23 @@ const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
     const filteredCatalog = catalog.filter(({ tenPhuKien }) =>
         normalizeName(tenPhuKien).includes(normalizeName(searchTerm))
     );
-    const invalidQuantity = selectedList.some(({ soLuong }) =>
+    const invalidQuantity = [...selectedList, ...(implantEnabled ? implant : [])].some(({ soLuong }) =>
         !Number.isSafeInteger(Number(soLuong)) || Number(soLuong) < 1
     );
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-[10000] flex justify-center items-center">
-            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className="bg-white w-[800px] max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden">
+            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className={`bg-white ${showImplant ? "w-[1080px]" : "w-[800px]"} max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden`}>
                 <div className="bg-[#00a8ff] text-white px-4 py-3 flex justify-between items-center shrink-0">
                     <h3 className="font-semibold text-lg">Phụ kiện</h3>
                     <button type="button" aria-label="Đóng" disabled={saving} onClick={onClose} className="text-2xl font-bold hover:text-gray-200 leading-none">&times;</button>
                 </div>
 
-                <div className="flex flex-1 overflow-hidden">
+                <div className={showImplant ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row" : "flex flex-1 overflow-hidden"}>
                     {/* Cột trái */}
-                    <div className="w-[300px] border-r flex flex-col bg-gray-50">
+                    <div className={showImplant
+                        ? "flex flex-col border-r bg-gray-50 lg:w-56 lg:shrink-0"
+                        : "w-[300px] border-r flex flex-col bg-gray-50"}>
                         <div className="p-3 border-b">
                             <input
                                 type="text" placeholder="Tìm kiếm phụ kiện"
@@ -148,10 +153,10 @@ const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
                     </div>
 
                     {/* Cột phải */}
-                    <div className="flex-1 flex flex-col p-4 bg-white">
+                    <div className="min-w-0 flex-1 flex flex-col p-4 bg-white">
                         <div className="flex text-base font-semibold text-gray-600 border-b pb-2 mb-2">
                             <div className="w-12 text-center">S.L</div>
-                            <div className="flex-1">Phụ kiện</div>
+                            <div className="flex-1">{showImplant ? "Phụ kiện đơn hàng" : "Phụ kiện"}</div>
                             <div className="w-40 text-center">Sở hữu</div>
                             <div className="w-8"></div>
                         </div>
@@ -205,6 +210,13 @@ const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
                             )}
                         </div>
                     </div>
+                    {showImplant && (
+                        <div className="shrink-0 lg:overflow-y-auto">
+                            <PhuKienImplantColumn enabled={implantEnabled}
+                                selected={implantEnabled ? implant : reservedImplant}
+                                reserved={reservedImplant} onChange={setImplant} />
+                        </div>
+                    )}
                 </div>
 
                 <div className="p-4 border-t flex items-center justify-between gap-3 bg-gray-50 shrink-0">
@@ -218,7 +230,10 @@ const PhuKienModal = ({ onClose, initialSelected, onSave }) => {
                     {invalidQuantity && <span role="alert" className="text-sm text-red-700">Số lượng phải là số nguyên từ 1 trở lên.</span>}
                     <button type="button" disabled={invalidQuantity || saving}
                         onClick={() => {
-                            onSave(selectedList.map((item) => ({ ...item, soLuong: Number(item.soLuong) })));
+                            onSave(
+                                selectedList.map((item) => ({ ...item, soLuong: Number(item.soLuong) })),
+                                implantEnabled ? implant.map((item) => ({ ...item, soLuong: Number(item.soLuong) })) : initialImplant
+                            );
                             onClose();
                         }}
                         className="bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full shadow-sm text-base font-bold transition disabled:opacity-50">
