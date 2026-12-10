@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../config/api";
 import { QRCodeSVG } from "qrcode.react";
+import ViTriRangTheoHam from "./ViTriRangTheoHam";
 
 import LocalPrintshopIcon from '@mui/icons-material/LocalPrintshop';
 import ArrowRightAltIcon from '@mui/icons-material/ArrowRightAlt';
@@ -164,18 +165,6 @@ const DonHangPrintPreview = () => {
     };
   });
 
-  const buildTeethText = (viTri = []) => {
-    if (!Array.isArray(viTri)) return "";
-    const parts = viTri
-      .map((v) => {
-        if (!Array.isArray(v.soRang) || v.soRang.length === 0) return "";
-        if (v.soRang.length === 1) return String(v.soRang[0]);
-        return `${v.soRang[0]}->${v.soRang[v.soRang.length - 1]}`;
-      })
-      .filter(Boolean);
-    return parts.join("; ");
-  };
-
   return (
     <div className="min-h-screen bg-gray-300 relative">
       {/* Toolbar - chỉ hiện trên màn hình, ẩn khi in */}
@@ -289,7 +278,7 @@ const DonHangPrintPreview = () => {
                       {sp.soLuong || 1}
                     </td>
                     <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>
-                      {sp.viTriText || buildTeethText(sp.viTri) || ""}
+                      <ViTriRangTheoHam viTri={sp.viTri} viTriText={sp.viTriText} />
                     </td>
                     <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>
                       {sp.mau || ""}

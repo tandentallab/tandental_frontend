@@ -18,6 +18,7 @@ import {
 } from "../../redux/slices/donHangSlice";
 import { toast } from "sonner";
 import { api } from "../../config/api";
+import ViTriRangTheoHam from "./ViTriRangTheoHam";
 import PhieuBaoHanhModal from "./PhieuBaoHanhModal";
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import EditIcon from '@mui/icons-material/Edit';
@@ -438,7 +439,7 @@ const DonHangDetailPanel = (props) => {
                         <div className="text-base">{sp.sanPham?.tenSanPham || "N/A"}</div>
                       </div>
                       {(sp.viTri?.length > 0 || sp.viTriText) && (
-                        <div className="text-base text-gray-700">• Vị trí: {renderViTriText(sp.viTri, sp.viTriText)}</div>
+                        <div className="text-base text-gray-700">• Vị trí: <ViTriRangTheoHam viTri={sp.viTri} viTriText={sp.viTriText} /></div>
                       )}
                       {sp.mau && <div className="text-base text-gray-700">• Màu: {sp.mau}</div>}
                       {sp.ghiChu && <div className="text-base text-gray-700">• {sp.ghiChu}</div>}
