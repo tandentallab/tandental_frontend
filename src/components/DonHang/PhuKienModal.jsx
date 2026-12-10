@@ -63,7 +63,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-[10000] flex justify-center items-center">
-            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className={`bg-white ${showImplant ? "w-[1080px]" : "w-[800px]"} max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden`}>
+            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className={`bg-white ${showImplant ? "w-[1112px]" : "w-[800px]"} max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden`}>
                 <div className="bg-[#00a8ff] text-white px-4 py-3 flex justify-between items-center shrink-0">
                     <h3 className="font-semibold text-lg">Phụ kiện</h3>
                     <button type="button" aria-label="Đóng" disabled={saving} onClick={onClose} className="text-2xl font-bold hover:text-gray-200 leading-none">&times;</button>

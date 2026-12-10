@@ -28,7 +28,7 @@ export default function PhuKienImplantColumn({ enabled, selected, reserved, onCh
     const update = (id, soLuong) => onChange(selected.map((item) => item.vatLieu === id ? { ...item, soLuong } : item));
 
     return (
-        <section className="flex min-h-0 flex-col border-t bg-gray-50 p-3 lg:w-72 lg:shrink-0 lg:border-l lg:border-t-0"
+        <section className="flex min-h-0 flex-col border-t bg-gray-50 p-3 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0"
             aria-label="Phụ kiện implant">
             <h4 className="mb-2 font-semibold text-gray-700">Phụ kiện implant</h4>
             {enabled && (
