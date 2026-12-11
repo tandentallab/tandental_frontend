@@ -4,7 +4,6 @@ import { api } from "../../config/api";
 import { getTenSanPhamDong } from "../../data/sanPhamConfig";
 
 const DonHangDeliveryNotePrintPreview = () => {
-  const navigate = useNavigate();
   const { id } = useParams();
   const [params] = useSearchParams();
   const inDialog = params.get("dialog") === "1";
@@ -17,7 +16,7 @@ const DonHangDeliveryNotePrintPreview = () => {
       try {
         setLoading(true);
         const [resDonHang, resCompany] = await Promise.all([
-          api.get(`/donhang/${id}`),
+          api.get(`/donhang/${id}`, { params: { view: "print" } }),
           api.get('/cong-ty')
         ]);
 
@@ -44,24 +43,11 @@ const DonHangDeliveryNotePrintPreview = () => {
   if (loading) return <div className="p-4">Đang tải...</div>;
   if (!donHang) return <div className="p-4">Không tìm thấy đơn hàng</div>;
 
-  const formatDateTime = (date) => {
-    if (!date) return "";
-    return new Date(date).toLocaleString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  return <DonHangDeliveryNoteSheet donHang={donHang} company={company} inDialog={inDialog} />;
+};
 
-  const formatDate = (date) => {
-    if (!date) return "";
-    const d = new Date(date);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
-  };
+export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
+  const navigate = useNavigate();
 
   const nhaKhoaTen =
     donHang.nhaKhoa?.tenGiaoDich || donHang.nhaKhoa?.hoVaTen || "";
@@ -118,12 +104,6 @@ const DonHangDeliveryNotePrintPreview = () => {
     })
     .filter(Boolean)
     .join("\n");
-
-  const phuKienList = donHang.danhSachPhuKien || [];
-  const phuKienText = phuKienList
-    .map((pk) => `${pk.soLuong || 1} ${pk.tenPhuKien}`)
-    .filter(Boolean)
-    .join(", ");
 
   return (
     <div className="min-h-screen bg-gray-200">
@@ -215,6 +195,6 @@ const DonHangDeliveryNotePrintPreview = () => {
       `}</style>
     </div>
   );
-};
+}
 
 export default DonHangDeliveryNotePrintPreview;

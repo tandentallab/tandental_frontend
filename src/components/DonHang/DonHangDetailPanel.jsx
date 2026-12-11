@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import { DonHangPrintSheet } from "./DonHangPrintPreview";
+import { DonHangDeliveryNoteSheet } from "./DonHangDeliveryNotePrintPreview";
 import {
   useMediaQuery,
   useTheme,
@@ -63,9 +64,28 @@ const DonHangDetailPanel = (props) => {
   const [previewError, setPreviewError] = useState(false);
   const hasFullPrintOrder = Boolean(donHang && loadedDonHang?._id === donHang._id);
   const printOrder = hasFullPrintOrder ? loadedDonHang : previewOrder;
-  const printOrderId = printPreview?.type === "print" && printPreview.orderId === donHang?._id
+  const [deliveryCompany, setDeliveryCompany] = useState(null);
+  const [companyError, setCompanyError] = useState(false);
+  const [companyRetry, setCompanyRetry] = useState(0);
+  const printOrderId = printPreview && printPreview.orderId === donHang?._id
     ? printPreview.orderId
     : null;
+  const isDeliveryPreview = printPreview?.type === "delivery-note";
+  const Sheet = isDeliveryPreview ? DonHangDeliveryNoteSheet : DonHangPrintSheet;
+
+  useEffect(() => {
+    if (!isDeliveryPreview || !printOrderId) return;
+    const controller = new AbortController();
+    setCompanyError(false);
+    api.get("/cong-ty", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setDeliveryCompany({ data: data?.data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCompanyError(true);
+      });
+    return () => controller.abort();
+  }, [isDeliveryPreview, printOrderId, companyRetry]);
 
   useEffect(() => {
     if (!printOrderId || hasFullPrintOrder) return;
@@ -93,7 +113,7 @@ const DonHangDetailPanel = (props) => {
     const frameDocument = event.currentTarget.contentDocument;
     if (!frameDocument?.body) return;
 
-    // Use the existing styles in an independent document for A5 printing.
+    // Use the existing styles in an independent document for printing.
     document.head.querySelectorAll('style, link[rel="stylesheet"]').forEach((stylesheet) => {
       frameDocument.head.appendChild(stylesheet.cloneNode(true));
     });
@@ -188,7 +208,9 @@ const DonHangDetailPanel = (props) => {
       setPrintDocument(null);
       setPreviewOrder(null);
       setPreviewError(false);
-      setPrintPreview({ path, type, orderId: donHang._id, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
+      setDeliveryCompany(null);
+      setCompanyError(false);
+      setPrintPreview({ type, orderId: donHang._id, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
     } else {
       navigate(path);
     }
@@ -758,22 +780,24 @@ const DonHangDetailPanel = (props) => {
           <DialogContent sx={{ p: 0 }}>
             <iframe
               ref={printFrameRef}
-              src={printPreview.type === "print" ? undefined : `${printPreview.path}?dialog=1`}
-              srcDoc={printPreview.type === "print" ? '<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body></body></html>' : undefined}
-              onLoad={printPreview.type === "print" ? preparePrintFrame : undefined}
+              srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body></body></html>'}
+              onLoad={preparePrintFrame}
               title={printPreview.title}
               className="block h-[75dvh] w-full border-0"
             />
-            {printPreview.type === "print" && printDocument && ReactDOM.createPortal(
-              printOrder ? (
-                <DonHangPrintSheet donHang={printOrder} inDialog />
-              ) : previewError && detailErrorId === donHang._id ? (
+            {printDocument && ReactDOM.createPortal(
+              printOrder && (!isDeliveryPreview || deliveryCompany) ? (
+                <Sheet donHang={printOrder} company={deliveryCompany?.data} inDialog />
+              ) : companyError || (previewError && detailErrorId === donHang._id) ? (
                 <div className="p-4" role="alert">
-                  Không thể tải chi tiết đơn hàng.
+                  {companyError ? "Không thể tải thông tin công ty." : "Không thể tải chi tiết đơn hàng."}
                   <button
                     type="button"
                     className="ml-2 text-sky-700 underline"
-                    onClick={() => setDetailRetry((attempt) => attempt + 1)}
+                    onClick={() => {
+                      if (companyError) setCompanyRetry((attempt) => attempt + 1);
+                      else setDetailRetry((attempt) => attempt + 1);
+                    }}
                   >
                     Thử lại
                   </button>
