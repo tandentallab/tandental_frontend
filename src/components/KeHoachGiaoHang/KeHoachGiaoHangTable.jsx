@@ -128,10 +128,16 @@ function getDeliveryProductRows(order, dapMaiSu) {
   const products = order.danhSachSanPham || [];
   if (dapMaiSu) {
     const status = normalizeFilterText(order.trangThai);
-    const activeTrial = status === "dang thu"
-      ? products.flatMap((sp) => sp.yeuCauThu || [])[order.buocThuHienTai ?? 0]
-      : null;
-    if (status === "thu suon" || normalizeFilterText(activeTrial?.congDoan) === "thu suon") return [];
+    const trials = products.flatMap((sp) => sp.yeuCauThu || []);
+    // Khi quay về sản xuất, chỉ số đã lưu trỏ tới lần thử vừa xong.
+    const currentIndex = order.buocThuHienTai;
+    let trialIndex;
+    if (status === "dang thu") {
+      trialIndex = currentIndex ?? 0;
+    } else if (status === "cho xu ly" || status === "dang san xuat") {
+      trialIndex = (currentIndex ?? -1) + 1;
+    }
+    if (status === "thu suon" || normalizeFilterText(trials[trialIndex]?.congDoan) === "thu suon") return [];
   }
 
   if (products.length === 0) return [{ order, sp: null, spIdx: 0 }];
