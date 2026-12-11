@@ -283,7 +283,7 @@ const toLocalDT = (date) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false }) => {
+const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false, onCreated }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { id } = useParams();
@@ -986,10 +986,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
           .catch(() => toast.error("Đã lưu đơn hàng nhưng chưa cập nhật được danh sách."));
       }
       if (!isEditMode && result?._id) {
-        navigate(`/donhang/${result._id}/print`, {
-          replace: true,
-          state: inDialog ? { orderFormPrint: true } : undefined,
-        });
+        onCreated(result._id);
       } else {
         navigate(-1);
       }

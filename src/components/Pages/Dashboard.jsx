@@ -3,7 +3,7 @@ import { Box } from "@mui/material";
 import { useTheme, useMediaQuery } from "@mui/material";
 import Sidebar from "../Layout/Sidebar";
 import Header from "../Layout/Header";
-import { Navigate, Route, Routes, useLocation, matchPath } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, matchPath } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { getAuthSelector } from "../../redux/selector";
 import { api } from "../../config/api";
@@ -12,6 +12,7 @@ import {
   hasRouteAccess,
 } from "../../config/permissions";
 import DonHangPage from "../DonHang/DonHangPage";
+import OrderPrintDialog from "../DonHang/OrderPrintDialog";
 import DonHangForm from "../DonHang/DonHangForm";
 import DonHangPrintPreview from "../DonHang/DonHangPrintPreview";
 import DonHangDeliveryNotePrintPreview from "../DonHang/DonHangDeliveryNotePrintPreview";
@@ -63,6 +64,8 @@ const Dashboard = () => {
   const { user, token } = useSelector(getAuthSelector);
   const [company, setCompany] = useState(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const [createdPrintId, setCreatedPrintId] = useState(null);
   const savedPage = useRef(null);
   const savedForm = useRef(null);
   const isOrderForm = Boolean(
@@ -87,6 +90,12 @@ const Dashboard = () => {
       savedPage.current = isPrintPage ? null : location;
     }
   }, [location, isOrderForm, isPrintPage, modalPrint]);
+
+  const onOrderCreated = (id) => {
+    setCreatedPrintId(id);
+    if (background?.pathname === "/don-hang") navigate(-1);
+    else navigate("/don-hang", { replace: true });
+  };
 
   const fallbackPath = getDefaultPathForUser(user);
 
@@ -169,7 +178,7 @@ const Dashboard = () => {
           />
           <Route
             path="/donhang/create"
-            element={renderProtected("/donhang", <DonHangForm />)}
+            element={renderProtected("/donhang", <DonHangForm onCreated={onOrderCreated} />)}
           />
           <Route
             path="/donhang/:id/edit"
@@ -418,11 +427,16 @@ const Dashboard = () => {
       </Box>
       {background && formLocation && canOpenOrderForm && (
         <Routes location={formLocation}>
-          <Route path="/donhang/create" element={<DonHangForm inDialog active={!modalPrint} refreshOrderList={refreshOrderList} />} />
+          <Route path="/donhang/create" element={<DonHangForm inDialog active={!modalPrint} refreshOrderList={refreshOrderList} onCreated={onOrderCreated} />} />
           <Route path="/donhang/:id/edit" element={<DonHangForm inDialog active={!modalPrint} refreshOrderList={refreshOrderList} />} />
         </Routes>
       )}
       {background && isOrderForm && !canOpenOrderForm && <Navigate to={fallbackPath} replace />}
+      {createdPrintId && location.pathname === "/don-hang" && canOpenOrderForm && (
+        <OrderPrintDialog title="Phiếu chỉ định" onClose={() => setCreatedPrintId(null)}>
+          <DonHangPrintPreview orderId={createdPrintId} />
+        </OrderPrintDialog>
+      )}
       {modalPrint && (
         <Box sx={{ width: "100%" }}>
           <Routes>

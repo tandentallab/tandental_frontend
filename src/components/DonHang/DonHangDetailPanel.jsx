@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import ReactDOM from "react-dom";
+import OrderPrintDialog from "./OrderPrintDialog";
 import { DonHangPrintSheet } from "./DonHangPrintPreview";
 import { DonHangDeliveryNoteSheet } from "./DonHangDeliveryNotePrintPreview";
 import {
@@ -56,8 +57,6 @@ const DonHangDetailPanel = (props) => {
   const fullDonHang = loadedDonHang?._id === donHang?._id ? loadedDonHang : donHang;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [printPreview, setPrintPreview] = useState(null);
-  const printFrameRef = useRef(null);
-  const [printDocument, setPrintDocument] = useState(null);
   const [detailErrorId, setDetailErrorId] = useState(null);
   const [detailRetry, setDetailRetry] = useState(0);
   const [previewOrder, setPreviewOrder] = useState(null);
@@ -103,43 +102,6 @@ const DonHangDetailPanel = (props) => {
     });
     return () => controller.abort();
   }, [printOrderId, hasFullPrintOrder, detailRetry, isDeliveryPreview]);
-
-  const closePrintPreview = () => {
-    setPrintPreview(null);
-    setPrintDocument(null);
-  };
-
-  useLayoutEffect(() => {
-    const frame = printFrameRef.current;
-    const frameWindow = printDocument?.defaultView;
-    const content = printDocument?.body.firstElementChild;
-    if (!frame || !frameWindow || !content) return;
-
-    const resize = () => {
-      frame.style.height = `${Math.max(56, Math.ceil(content.getBoundingClientRect().height))}px`;
-    };
-    // Measure after React commits the sheet, including when company data arrives last.
-    resize();
-    const Observer = frameWindow.ResizeObserver;
-    const observer = Observer ? new Observer(resize) : null;
-    observer?.observe(content);
-    window.addEventListener("resize", resize);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", resize);
-    };
-  }, [printDocument, printOrder, deliveryCompany, companyError, previewError, detailErrorId]);
-
-  const preparePrintFrame = (event) => {
-    const frameDocument = event.currentTarget.contentDocument;
-    if (!frameDocument?.body) return;
-
-    // Use the existing styles in an independent document for printing.
-    document.head.querySelectorAll('style, link[rel="stylesheet"]').forEach((stylesheet) => {
-      frameDocument.head.appendChild(stylesheet.cloneNode(true));
-    });
-    setPrintDocument(frameDocument);
-  };
 
   useEffect(() => {
     if (donHang) {
@@ -226,7 +188,6 @@ const DonHangDetailPanel = (props) => {
   const openPrintPreview = (type) => {
     const path = `/donhang/${donHang._id}/${type}`;
     if (props.printInDialog) {
-      setPrintDocument(null);
       setPreviewOrder(null);
       setPreviewError(false);
       setDeliveryCompany(null);
@@ -766,79 +727,31 @@ const DonHangDetailPanel = (props) => {
       )}
 
       {printPreview && printPreview.orderId === donHang?._id && (
-        <Dialog
-          open
-          onClose={closePrintPreview}
-          aria-labelledby="order-print-dialog-title"
-          maxWidth={false}
-          slotProps={{
-            paper: {
-              sx: {
-                width: isDeliveryPreview ? "348px" : "148mm",
-                maxWidth: "calc(100% - 24px)",
-                m: 1.5,
-              },
-            },
-          }}
+        <OrderPrintDialog
+          title={printPreview.title}
+          delivery={isDeliveryPreview}
+          onClose={() => setPrintPreview(null)}
         >
-          <DialogTitle id="order-print-dialog-title"
-            className="flex items-center justify-between gap-2 bg-[#00a8ff] text-white">
-            {printPreview.title}
-            <div className="flex shrink-0 items-center gap-3">
+          {printOrder && (!isDeliveryPreview || deliveryCompany) ? (
+            <Sheet donHang={printOrder} company={deliveryCompany?.data} inDialog />
+          ) : companyError || (previewError && detailErrorId === donHang._id) ? (
+            <div className="p-4" role="alert">
+              {companyError ? "Không thể tải thông tin công ty." : "Không thể tải chi tiết đơn hàng."}
               <button
                 type="button"
-                className="rounded bg-white px-3 py-1 text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                className="ml-2 text-sky-700 underline"
                 onClick={() => {
-                  const frame = printFrameRef.current;
-                  if (frame?.contentDocument?.querySelector(".print-area")) {
-                    frame.contentWindow.print();
-                  }
+                  if (companyError) setCompanyRetry((attempt) => attempt + 1);
+                  else setDetailRetry((attempt) => attempt + 1);
                 }}
               >
-                In phiếu
-              </button>
-              <button
-                type="button"
-                aria-label="Đóng phiếu"
-                className="text-2xl leading-none"
-                onClick={closePrintPreview}
-              >
-                &times;
+                Thử lại
               </button>
             </div>
-          </DialogTitle>
-          <DialogContent sx={{ p: 0 }}>
-            <iframe
-              ref={printFrameRef}
-              srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body style="margin:0"></body></html>'}
-              onLoad={preparePrintFrame}
-              title={printPreview.title}
-              className="block h-14 max-h-[75dvh] w-full border-0"
-            />
-            {printDocument && ReactDOM.createPortal(
-              printOrder && (!isDeliveryPreview || deliveryCompany) ? (
-                <Sheet donHang={printOrder} company={deliveryCompany?.data} inDialog />
-              ) : companyError || (previewError && detailErrorId === donHang._id) ? (
-                <div className="p-4" role="alert">
-                  {companyError ? "Không thể tải thông tin công ty." : "Không thể tải chi tiết đơn hàng."}
-                  <button
-                    type="button"
-                    className="ml-2 text-sky-700 underline"
-                    onClick={() => {
-                      if (companyError) setCompanyRetry((attempt) => attempt + 1);
-                      else setDetailRetry((attempt) => attempt + 1);
-                    }}
-                  >
-                    Thử lại
-                  </button>
-                </div>
-              ) : (
-                <div className="p-4" role="status">Đang tải...</div>
-              ),
-              printDocument.body,
-            )}
-          </DialogContent>
-        </Dialog>
+          ) : (
+            <div className="p-4" role="status">Đang tải...</div>
+          )}
+        </OrderPrintDialog>
       )}
 
       <Dialog

@@ -29,18 +29,21 @@ function AccessoryPrintTable({ title, items, nameField }) {
   );
 }
 
-const DonHangPrintPreview = () => {
-  const { id } = useParams();
+const DonHangPrintPreview = ({ orderId } = {}) => {
+  const { id: routeId } = useParams();
+  const id = orderId || routeId;
   const [params] = useSearchParams();
-  const inDialog = params.get("dialog") === "1";
+  const inDialog = Boolean(orderId) || params.get("dialog") === "1";
   const [loading, setLoading] = useState(true);
   const [donHang, setDonHang] = useState(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchData = async () => {
       try {
         setLoading(true);
-        const res = await api.get(`/donhang/${id}`, { params: { view: "print", includeImplant: true } });
+        const res = await api.get(`/donhang/${id}`, { params: { view: "print", includeImplant: true }, signal: controller.signal });
+        if (controller.signal.aborted) return;
         // Handle both response structures
         const donHangData = res.data?.data || res.data;
         if (donHangData) {
@@ -49,16 +52,18 @@ const DonHangPrintPreview = () => {
           console.error("Không có dữ liệu trả về:", res.data);
         }
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error("Lỗi fetch:", err.response?.status, err.message);
         if (err.response?.status === 404) {
           console.error("Không tìm thấy đơn hàng với ID:", id);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchData();
+    return () => controller.abort();
   }, [id]);
 
   if (loading) return <div className="p-4">Đang tải...</div>;
