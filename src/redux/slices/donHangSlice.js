@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk, isAnyOf } from "@reduxjs/toolkit";
 import { api } from "../../config/api"; // Đảm bảo đường dẫn này trỏ đúng đến file config api của bạn
 
 /* ================= GET ALL (paginated) ================= */
@@ -139,9 +139,9 @@ export const advanceTrangThai = createAsyncThunk(
 /* ================= GET STATUS COUNTS (without trangThai filter) ================= */
 export const fetchDonHangStatusCounts = createAsyncThunk(
     "donHang/fetchStatusCounts",
-    async (params = {}, { rejectWithValue }) => {
+    async (params = {}, { rejectWithValue, signal }) => {
         try {
-            const res = await api.get("/donhang", { params: { ...params, limit: 1 } });
+            const res = await api.get("/donhang/thong-ke-trang-thai", { params, signal });
             return res.data.stats || {};
         } catch (err) {
             return rejectWithValue(
@@ -239,6 +239,8 @@ const donHangSlice = createSlice({
         pagination: { total: 0, totalPages: 1, currentPage: 1 },
         stats: {},
         statusCounts: {},
+        statusCountsRequestId: null,
+        statusCountsRevision: 0,
         thongKe: {
             giaoHomNay: 0,
             treHenGiao: 0,
@@ -434,8 +436,23 @@ const donHangSlice = createSlice({
             })
 
             /* ===== STATUS COUNTS (no trangThai filter) ===== */
+            .addCase(fetchDonHangStatusCounts.pending, (state, action) => {
+                state.statusCountsRequestId = action.meta.requestId;
+            })
             .addCase(fetchDonHangStatusCounts.fulfilled, (state, action) => {
+                if (state.statusCountsRequestId !== action.meta.requestId) return;
                 state.statusCounts = action.payload;
+                state.statusCountsRequestId = null;
+            })
+            .addCase(fetchDonHangStatusCounts.rejected, (state, action) => {
+                if (state.statusCountsRequestId === action.meta.requestId) state.statusCountsRequestId = null;
+            })
+            .addMatcher(isAnyOf(
+                createDonHang.fulfilled, updateDonHang.fulfilled, advanceTrangThai.fulfilled,
+                updateCongDoanTrangThai.fulfilled, deleteDonHang.fulfilled
+            ), (state) => {
+                state.statusCountsRequestId = null;
+                state.statusCountsRevision += 1;
             });
     },
 });

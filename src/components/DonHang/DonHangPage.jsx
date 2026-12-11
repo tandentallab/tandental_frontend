@@ -189,8 +189,8 @@ const DonHangPage = () => {
     loadingMore,
     error,
     pagination,
-    stats,
     statusCounts,
+    statusCountsRevision,
   } = useSelector((state) => state.donHang);
 
   const nhaKhoaState = useSelector((state) => state.nhaKhoa);
@@ -294,7 +294,7 @@ const DonHangPage = () => {
   }, []);
 
   const loadData = useCallback(() => {
-    const params = { page, limit: ROWS_PER_PAGE };
+    const params = { page, limit: ROWS_PER_PAGE, includeStats: false };
     if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (appliedNhaKhoa) params.nhaKhoa = appliedNhaKhoa._id;
     if (appliedBenhNhan) params.benhNhan = appliedBenhNhan._id;
@@ -350,7 +350,7 @@ const DonHangPage = () => {
       params,
       getFilterParams(appliedHenGiao, "henGiaoFrom", "henGiaoTo")
     );
-    dispatch(fetchDonHangStatusCounts(params));
+    return dispatch(fetchDonHangStatusCounts(params));
   }, [
     dispatch,
     debouncedSearch,
@@ -368,8 +368,9 @@ const DonHangPage = () => {
   }, [loadData]);
 
   useEffect(() => {
-    loadStatusCounts();
-  }, [loadStatusCounts]);
+    const request = loadStatusCounts();
+    return () => request.abort();
+  }, [loadStatusCounts, statusCountsRevision]);
 
   // Infinite scroll: khi sentinel vào viewport thì tải trang tiếp theo
   useEffect(() => {
