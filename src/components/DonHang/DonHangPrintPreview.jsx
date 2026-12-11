@@ -122,7 +122,7 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
       <div className={`flex justify-center ${inDialog ? "" : "px-4 py-6"}`}>
         <div
           className={`print-area bg-white ${inDialog ? "min-w-0" : "shadow-xl"}`}
-          style={{ width: inDialog ? "100%" : "148mm", minHeight: inDialog ? undefined : "210mm", padding: "5mm", paddingTop: "20mm", fontFamily: "Segoe UI, serif", fontSize: "9pt", color: "#000", boxSizing: "border-box" }}
+          style={{ width: inDialog ? "100%" : "148mm", minHeight: inDialog ? undefined : "210mm", padding: "5mm", paddingTop: "20mm", fontFamily: "Segoe UI, serif", fontSize: "9pt", lineHeight: 1.5, color: "#000", boxSizing: "border-box" }}
         >
 
           {/* Header: 3 cột */}
@@ -218,9 +218,9 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
             </tbody>
           </table>
 
-          <div className="flex justify-between gap-3">
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: "12px" }}>
             {/* Chỉ định / ghi chú */}
-            <div className="w-2/3">
+            <div>
               {donHang.chiDinhBacSi && (
                 <div style={{ marginBottom: "6px" }}>
                   <div>Chỉ định:</div>
@@ -237,7 +237,7 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
             </div>
 
             {(accessories.length > 0 || implantAccessories.length > 0) && (
-              <div className="w-1/3 space-y-2">
+              <div data-print-accessories style={{ display: "grid", alignContent: "start", gap: "8px" }}>
                 {accessories.length > 0 && (
                   <AccessoryPrintTable title="Phụ kiện" items={accessories} nameField="tenPhuKien" />
                 )}
