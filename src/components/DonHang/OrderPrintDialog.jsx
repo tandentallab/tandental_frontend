@@ -2,6 +2,10 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Dialog, DialogContent, DialogTitle } from "@mui/material";
 
+const INSTRUCTION_WIDTH_MM = 148;
+const PREVIEW_SCALE = 1.2;
+const CSS_PIXELS_PER_MM = 96 / 25.4;
+
 export default function OrderPrintDialog({ title, delivery = false, onClose, children }) {
   const titleId = useId();
   const frameRef = useRef(null);
@@ -16,8 +20,13 @@ export default function OrderPrintDialog({ title, delivery = false, onClose, chi
 
     let pendingFrame;
     const resize = () => {
-      const height = Math.max(content.scrollHeight, Math.ceil(content.getBoundingClientRect().height));
-      frame.style.height = `${Math.max(56, height)}px`;
+      const scale = delivery ? 1 : Math.min(
+        PREVIEW_SCALE,
+        Math.max(1, frame.clientWidth / (INSTRUCTION_WIDTH_MM * CSS_PIXELS_PER_MM)),
+      );
+      content.style.setProperty("--preview-scale", scale);
+      const height = Math.max(content.scrollHeight * scale, content.getBoundingClientRect().height);
+      frame.style.height = `${Math.max(56, Math.ceil(height))}px`;
     };
     const scheduleResize = () => {
       window.cancelAnimationFrame(pendingFrame);
@@ -39,7 +48,7 @@ export default function OrderPrintDialog({ title, delivery = false, onClose, chi
       printDocument.head.removeEventListener("load", scheduleResize, true);
       window.removeEventListener("resize", scheduleResize);
     };
-  }, [printDocument, children]);
+  }, [printDocument, children, delivery]);
 
   const prepareFrame = (event) => {
     const frameDocument = event.currentTarget.contentDocument;
@@ -61,7 +70,7 @@ export default function OrderPrintDialog({ title, delivery = false, onClose, chi
       onClose={onClose}
       aria-labelledby={titleId}
       maxWidth={false}
-      slotProps={{ paper: { sx: { width: delivery ? "348px" : "148mm", maxWidth: "calc(100% - 24px)", m: 1.5 } } }}
+      slotProps={{ paper: { sx: { width: delivery ? "348px" : `${INSTRUCTION_WIDTH_MM * PREVIEW_SCALE}mm`, maxWidth: "calc(100% - 24px)", m: 1.5 } } }}
     >
       <DialogTitle id={titleId} className="flex items-center justify-between gap-2 bg-[#00a8ff] text-white">
         {title}
@@ -81,13 +90,13 @@ export default function OrderPrintDialog({ title, delivery = false, onClose, chi
       <DialogContent sx={{ p: 0 }}>
         <iframe
           ref={frameRef}
-          srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body style="margin:0"></body></html>'}
+          srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>@media screen { .order-print-preview { zoom: var(--preview-scale, 1); } }</style></head><body style="margin:0"></body></html>'}
           onLoad={prepareFrame}
           title={title}
           className="block h-14 max-h-[75dvh] w-full border-0"
         />
         {printDocument && createPortal(
-          <div ref={contentRef} style={{ display: "flow-root" }}>{children}</div>,
+          <div ref={contentRef} className="order-print-preview" style={{ display: "flow-root" }}>{children}</div>,
           printDocument.body,
         )}
       </DialogContent>
