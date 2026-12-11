@@ -172,7 +172,7 @@ const DonHangDetailPanel = (props) => {
         }
       });
     return () => controller.abort();
-  }, [donHang?._id, detailRetry]);
+  }, [donHang?._id, donHang?.updatedAt, detailRetry]);
 
   // Close dropdown on outside click or scroll
   useEffect(() => {

@@ -203,7 +203,8 @@ const KeHoachGiaoHangTable = () => {
   const [page, setPage] = useState(1);
   const [loadingAll, setLoadingAll] = useState(false);
   const [printOrders, setPrintOrders] = useState(null);
-  const [selectedDonHang, setSelectedDonHang] = useState(null);
+  const [selectedDonHangId, setSelectedDonHangId] = useState(null);
+  const selectedDonHang = data.find((order) => order._id === selectedDonHangId);
   const sentinelRef = useRef(null);
 
   const todayStart = useMemo(() => startOfDay(new Date()), []);
@@ -1175,7 +1176,7 @@ const KeHoachGiaoHangTable = () => {
                 return (
                   <div
                     key={`${order._id}_${spIdx}`}
-                    onClick={() => setSelectedDonHang(order)}
+                    onClick={() => setSelectedDonHangId(order._id)}
                     className={`mb-3 rounded-md shadow bg-white ${mobileTopBorder(order, date, overdue)} ${selectedDonHang?._id === order._id ? "ring-2 ring-sky-300" : ""}`}
                   >
                     <div className="flex items-center justify-between border-b border-b-gray-100 px-2 py-1 mb-1">
@@ -1282,7 +1283,7 @@ const KeHoachGiaoHangTable = () => {
                       return (
                         <tr
                           key={`${order._id}_${spIdx}`}
-                          onClick={() => setSelectedDonHang(order)}
+                          onClick={() => setSelectedDonHangId(order._id)}
                           className={`border-b cursor-pointer transition-colors ${selectedDonHang?._id === order._id
                             ? "bg-sky-100 border-sky-200"
                             : "hover:bg-gray-50"
@@ -1474,7 +1475,7 @@ const KeHoachGiaoHangTable = () => {
         <DonHangDetailPanel
           donHang={selectedDonHang}
             printInDialog
-          onClose={() => setSelectedDonHang(null)}
+          onClose={() => setSelectedDonHangId(null)}
         />
       )}
     </div>

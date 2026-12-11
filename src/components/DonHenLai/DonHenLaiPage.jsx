@@ -13,6 +13,7 @@ import StoreIcon from "@mui/icons-material/Store";
 import CloseIcon from "@mui/icons-material/Close";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { CircularProgress } from "@mui/material";
+import { toast } from "sonner";
 import { api } from "../../config/api";
 import { fetchNhaKhoa } from "../../redux/slices/nhaKhoaSlice";
 import DonHangDetailPanel from "../DonHang/DonHangDetailPanel";
@@ -333,6 +334,8 @@ const PrintSection = ({ rangeLabel, sections }) => {
 const DonHenLaiPage = () => {
   const dispatch = useDispatch();
   const nhaKhoaState = useSelector((state) => state.nhaKhoa);
+  const lastSavedOrder = useSelector((state) => state.donHang.lastSavedOrder);
+  const syncedOrder = useRef(lastSavedOrder);
 
   const [dateFilter, setDateFilter] = useState(() => makePresetDate("today"));
   const [nhaKhoa, setNhaKhoa] = useState(null);
@@ -356,7 +359,9 @@ const DonHenLaiPage = () => {
 
   const [data, setData] = useState({ denNgay: [], tuNgay: [] });
   const [loading, setLoading] = useState(false);
-  const [selectedDonHang, setSelectedDonHang] = useState(null);
+  const [selectedDonHangId, setSelectedDonHangId] = useState(null);
+  const selectedDonHang = data.denNgay.find((row) => row._id === selectedDonHangId) ||
+    data.tuNgay.find((row) => row._id === selectedDonHangId);
   const [colWidths, setColWidths] = useState(DEFAULT_COL_WIDTHS);
 
   useEffect(() => {
@@ -375,16 +380,21 @@ const DonHenLaiPage = () => {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
+  const getFilterParams = useCallback(() => {
+    const params = {
+      from: dayjs(dateFilter.from).startOf("day").toISOString(),
+      to: dayjs(dateFilter.to).endOf("day").toISOString(),
+    };
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+    if (nhaKhoa) params.nhaKhoa = nhaKhoa._id;
+    if (trangThai.length > 0) params.trangThai = trangThai.join(",");
+    return params;
+  }, [dateFilter, debouncedSearch, nhaKhoa, trangThai]);
+
   const loadData = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const params = {
-        from: dayjs(dateFilter.from).startOf("day").toISOString(),
-        to: dayjs(dateFilter.to).endOf("day").toISOString(),
-      };
-      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-      if (nhaKhoa) params.nhaKhoa = nhaKhoa._id;
-      if (trangThai.length > 0) params.trangThai = trangThai.join(",");
+      const params = getFilterParams();
       const res = await api.get("/donhang/hen-lai", { params, signal });
       if (signal.aborted) return;
       setData(res.data?.data || { denNgay: [], tuNgay: [] });
@@ -395,13 +405,37 @@ const DonHenLaiPage = () => {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [dateFilter, debouncedSearch, nhaKhoa, trangThai]);
+  }, [getFilterParams]);
 
   useEffect(() => {
     const controller = new AbortController();
     loadData(controller.signal);
     return () => controller.abort();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!lastSavedOrder?.id || syncedOrder.current === lastSavedOrder) return;
+    const { id } = lastSavedOrder;
+    const controller = new AbortController();
+    api.get("/donhang/hen-lai", {
+      params: { ...getFilterParams(), orderId: id },
+      signal: controller.signal,
+    }).then(({ data: response }) => {
+      if (controller.signal.aborted) return;
+      syncedOrder.current = lastSavedOrder;
+      if (response.orderId !== id) return;
+      const merge = (rows, additions, dateKey) =>
+        [...rows.filter((row) => row._id !== id), ...additions]
+          .sort((a, b) => new Date(a[dateKey]) - new Date(b[dateKey]));
+      setData((prev) => ({
+        denNgay: merge(prev.denNgay, response.data.denNgay, "henGiaoMoi"),
+        tuNgay: merge(prev.tuNgay, response.data.tuNgay, "henGiaoCu"),
+      }));
+    }).catch(() => {
+      if (!controller.signal.aborted) toast.error("Đã lưu đơn hàng nhưng chưa cập nhật được danh sách hẹn lại.");
+    });
+    return () => controller.abort();
+  }, [getFilterParams, lastSavedOrder]);
 
   const handleResizeMouseDown = (e, colIndex) => {
     e.preventDefault();
@@ -790,7 +824,7 @@ const DonHenLaiPage = () => {
           colWidths={colWidths}
           onResize={handleResizeMouseDown}
           selectedId={selectedDonHang?._id}
-          onSelect={setSelectedDonHang}
+          onSelect={(row) => setSelectedDonHangId(row._id)}
           highlightCol="moi"
         />
         <HenLaiTable
@@ -801,7 +835,7 @@ const DonHenLaiPage = () => {
           colWidths={colWidths}
           onResize={handleResizeMouseDown}
           selectedId={selectedDonHang?._id}
-          onSelect={setSelectedDonHang}
+          onSelect={(row) => setSelectedDonHangId(row._id)}
         />
 
       </div>
@@ -812,7 +846,7 @@ const DonHenLaiPage = () => {
       />
 
       {selectedDonHang && (
-        <DonHangDetailPanel donHang={selectedDonHang} onClose={() => setSelectedDonHang(null)} />
+        <DonHangDetailPanel donHang={selectedDonHang} onClose={() => setSelectedDonHangId(null)} />
       )}
     </div>
   );

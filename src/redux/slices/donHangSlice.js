@@ -19,9 +19,10 @@ export const fetchDonHang = createAsyncThunk(
 /* ================= GET MORE (append, dùng cho infinite scroll) ================= */
 export const fetchMoreDonHang = createAsyncThunk(
     "donHang/fetchMore",
-    async (params = {}, { rejectWithValue, signal }) => {
+    async (params = {}, { rejectWithValue, signal, getState }) => {
         try {
-            const res = await api.get("/donhang", { params, signal });
+            const offset = getState().donHang.data.length;
+            const res = await api.get("/donhang", { params: { ...params, offset }, signal });
             return res.data;
         } catch (err) {
             return rejectWithValue(
@@ -90,6 +91,27 @@ export const updateDonHang = createAsyncThunk(
         }
     }
 );
+
+export const refreshSavedOrderInList = createAsyncThunk(
+    "donHang/refreshSavedOrderInList",
+    async ({ id, created }, { getState, signal }) => {
+        const { listParams, listVersion } = getState().donHang;
+        if (!listParams) return null;
+        const { data } = await api.get("/donhang", {
+            params: { ...listParams, orderId: id, includeStats: false },
+            signal,
+        });
+        if (data.orderId !== id || !Array.isArray(data.data)) return null;
+        return { id, created, order: data.data[0], listVersion };
+    }
+);
+
+const compareListOrders = (first, second, sortBy) => {
+    const field = sortBy === "henGiao" ? "henGiao" : "createdAt";
+    const direction = sortBy === "henGiao" ? 1 : -1;
+    const date = (order) => Date.parse(order[field]) || 0;
+    return direction * (date(first) - date(second) || first._id.localeCompare(second._id));
+};
 
 /* ================= DELETE ================= */
 export const deleteDonHang = createAsyncThunk(
@@ -237,6 +259,9 @@ const donHangSlice = createSlice({
         loading: false,
         loadingMore: false,
         listRequestId: null,
+        listParams: null,
+        listVersion: null,
+        lastSavedOrder: null,
         moreRequestId: null,
         error: null,
         pagination: { total: 0, totalPages: 1, currentPage: 1 },
@@ -288,6 +313,8 @@ const donHangSlice = createSlice({
             .addCase(fetchDonHang.fulfilled, (state, action) => {
                 if (state.listRequestId !== action.meta.requestId) return;
                 state.listRequestId = null;
+                state.listVersion = action.meta.requestId;
+                state.listParams = action.meta.arg || {};
                 state.loading = false;
                 state.data = action.payload.data || [];
                 state.pagination = {
@@ -320,10 +347,13 @@ const donHangSlice = createSlice({
                 const seen = new Set(state.data.map((d) => d._id));
                 const more = (action.payload.data || []).filter((d) => !seen.has(d._id));
                 state.data = [...state.data, ...more];
+                const total = action.payload.total || 0;
+                const currentPage = action.payload.currentPage || 1;
+                const remaining = Math.max(0, total - state.data.length);
                 state.pagination = {
-                    total: action.payload.total || 0,
-                    totalPages: action.payload.totalPages || 1,
-                    currentPage: action.payload.currentPage || 1,
+                    total,
+                    totalPages: currentPage + Math.ceil(remaining / (action.meta.arg.limit || 20)),
+                    currentPage,
                 };
                 state.stats = action.payload.stats || {};
             })
@@ -339,20 +369,29 @@ const donHangSlice = createSlice({
             })
 
             /* ===== CREATE ===== */
-            .addCase(createDonHang.pending, (state) => {
-                state.loading = true;
-            })
-            .addCase(createDonHang.fulfilled, (state, action) => {
-                state.loading = false;
-                // Không thêm vào data[] vì data là paginated — DonHangPage sẽ reload
-            })
-            .addCase(createDonHang.rejected, (state, action) => {
-                state.loading = false;
-                state.error = action.payload;
+            .addCase(refreshSavedOrderInList.fulfilled, (state, action) => {
+                const result = action.payload;
+                if (!result || state.listVersion !== result.listVersion || state.listRequestId) return;
+                const { id, order, created } = result;
+                const index = state.data.findIndex((row) => row._id === id);
+                const lastRow = state.data.at(-1);
+                const sortBy = state.listParams.sortBy;
+                const hasUnloadedRows = state.pagination.total > state.data.length;
+                if (index >= 0) state.data.splice(index, 1);
+                if (order && (!hasUnloadedRows || !lastRow || compareListOrders(order, lastRow, sortBy) <= 0)) {
+                    const nextIndex = state.data.findIndex((row) => compareListOrders(order, row, sortBy) < 0);
+                    state.data.splice(nextIndex < 0 ? state.data.length : nextIndex, 0, order);
+                }
+                if (created && order) state.pagination.total += 1;
+                if (index >= 0 && !order) state.pagination.total = Math.max(0, state.pagination.total - 1);
+                const limit = state.listParams.limit || 20;
+                state.pagination.totalPages = state.pagination.currentPage +
+                    Math.ceil(Math.max(0, state.pagination.total - state.data.length) / limit);
             })
 
             /* ===== UPDATE ===== */
             .addCase(updateDonHang.fulfilled, (state, action) => {
+                state.lastSavedOrder = { id: action.payload._id };
                 const index = state.data.findIndex(
                     (item) => item._id === action.payload._id
                 );
@@ -369,7 +408,7 @@ const donHangSlice = createSlice({
                             state.statusCounts[newTrangThai] = (state.statusCounts[newTrangThai] || 0) + 1;
                         }
                     }
-                    state.data[index] = action.payload;
+                    if (!action.meta.arg.refreshList) state.data[index] = action.payload;
                 }
             })
 

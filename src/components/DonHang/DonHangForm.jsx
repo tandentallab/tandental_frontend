@@ -8,7 +8,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import CustomDateRangePicker from "../common/CustomDateRangePicker";
-import { createDonHang, updateDonHang } from "../../redux/slices/donHangSlice";
+import { createDonHang, updateDonHang, refreshSavedOrderInList } from "../../redux/slices/donHangSlice";
 import DanhSachPhuKien from "./DanhSachPhuKien";
 import ChonViTriRangModal from "./ChonViTriRangModal";
 import ChonViTriHamModal from "./ChonViTriHamModal";
@@ -283,11 +283,15 @@ const toLocalDT = (date) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const DonHangForm = () => {
+const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { id } = useParams();
   const isEditMode = Boolean(id);
+  const formDialogRef = useRef(null);
+  useEffect(() => {
+    if (inDialog && active) formDialogRef.current?.focus({ preventScroll: true });
+  }, [inDialog, active]);
 
   // Current user for nhật ký
   const { user } = useSelector((state) => state.auth);
@@ -630,19 +634,24 @@ const DonHangForm = () => {
   }, [formData.nhaKhoa, nhaKhoasList]);
 
   // Keyboard shortcuts: F3 = Save, F4 = Print
+  const openPrint = (type) => navigate(`/donhang/${id}/${type}`, {
+    state: inDialog ? { orderFormPrint: true, keepOrderForm: true } : undefined,
+  });
+
   useEffect(() => {
+    if (!active) return;
     const handleKeyDown = (e) => {
       if (e.key === "F3") {
         e.preventDefault();
         if (canSaveOrder && !lyDoHenLaiOpenRef.current) handleSaveRef.current();
       } else if (e.key === "F4" && isEditMode) {
         e.preventDefault();
-        navigate(`/donhang/${id}/print`);
+        openPrint("print");
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isEditMode, id]);
+  }, [isEditMode, id, active, inDialog, canSaveOrder]);
 
   const handleInputChange = (e) => {
     markDirty();
@@ -955,7 +964,7 @@ const DonHangForm = () => {
 
     setIsSubmitting(true);
     const action = isEditMode
-      ? updateDonHang({ id, data: dataToSend })
+      ? updateDonHang({ id, data: dataToSend, refreshList: refreshOrderList })
       : createDonHang(dataToSend);
     const promise = dispatch(action).unwrap();
     toast.promise(promise, {
@@ -972,8 +981,15 @@ const DonHangForm = () => {
             : "Tạo đơn hàng thất bại",
     });
     promise.then((result) => {
+      if (refreshOrderList && result?._id) {
+        dispatch(refreshSavedOrderInList({ id: result._id, created: !isEditMode })).unwrap()
+          .catch(() => toast.error("Đã lưu đơn hàng nhưng chưa cập nhật được danh sách."));
+      }
       if (!isEditMode && result?._id) {
-        navigate(`/donhang/${result._id}/print`, { replace: true });
+        navigate(`/donhang/${result._id}/print`, {
+          replace: true,
+          state: inDialog ? { orderFormPrint: true } : undefined,
+        });
       } else {
         navigate(-1);
       }
@@ -1023,7 +1039,15 @@ const DonHangForm = () => {
     (pbh) => pbh && pbh.danhSachBaoHanh && Array.isArray(pbh.danhSachBaoHanh) && pbh.danhSachBaoHanh.length > 0
   );
   return (
-    <div className="fixed inset-0 z-[1299] bg-white flex flex-col w-full h-full overflow-hidden">
+    <div
+      ref={formDialogRef}
+      tabIndex={inDialog ? -1 : undefined}
+      role={inDialog ? "dialog" : undefined}
+      aria-modal={inDialog || undefined}
+      aria-label={inDialog ? (isEditMode ? "Sửa đơn hàng" : "Tạo đơn hàng") : undefined}
+      hidden={!active}
+      className={`fixed inset-0 z-[1299] bg-white flex-col w-full h-full overflow-hidden ${active ? "flex" : "hidden"}`}
+    >
       {/* Top bar */}
       <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4 shrink-0">
         <span className="text-white font-medium text-base flex items-center gap-2">
@@ -1042,6 +1066,7 @@ const DonHangForm = () => {
         </span>
         <button
           onClick={handleClose}
+          aria-label="Đóng đơn hàng"
           className="text-white text-2xl font-bold leading-none hover:text-gray-200 transition"
         >
           &times;
@@ -1790,7 +1815,7 @@ const DonHangForm = () => {
           <div className="flex flex-wrap gap-2">
             {isEditMode && (
               <button
-                onClick={() => navigate(`/donhang/${id}/print`)}
+                onClick={() => openPrint("print")}
                 className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-1.5 rounded text-base flex items-center gap-1"
                 title="In đơn hàng (F4)"
               >
@@ -1802,7 +1827,7 @@ const DonHangForm = () => {
             )}
             {isEditMode && (
               <button
-                onClick={() => navigate(`/donhang/${id}/delivery-note`)}
+                onClick={() => openPrint("delivery-note")}
                 className="bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-1.5 rounded text-base"
               >
                 In Phiếu giao hàng

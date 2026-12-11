@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Box } from "@mui/material";
 import { useTheme, useMediaQuery } from "@mui/material";
 import Sidebar from "../Layout/Sidebar";
 import Header from "../Layout/Header";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, matchPath } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { getAuthSelector } from "../../redux/selector";
 import { api } from "../../config/api";
@@ -63,12 +63,36 @@ const Dashboard = () => {
   const { user, token } = useSelector(getAuthSelector);
   const [company, setCompany] = useState(null);
   const location = useLocation();
+  const savedPage = useRef(null);
+  const savedForm = useRef(null);
+  const isOrderForm = Boolean(
+    matchPath("/donhang/create", location.pathname) || matchPath("/donhang/:id/edit", location.pathname)
+  );
   const isPrintPage = /\/(print|delivery-note)$/.test(location.pathname);
+  const isOrderPrint = Boolean(
+    matchPath("/donhang/:id/print", location.pathname) || matchPath("/donhang/:id/delivery-note", location.pathname)
+  );
+  const modalPrint = isOrderPrint && Boolean(location.state?.orderFormPrint && savedPage.current);
+  // Keep the previous route mounted under the full-screen form and its print view.
+  const background = isOrderForm || modalPrint ? savedPage.current : null;
+  const standalonePrint = isPrintPage && !modalPrint;
+  const formLocation = isOrderForm ? location : modalPrint && location.state?.keepOrderForm ? savedForm.current : null;
+  const canOpenOrderForm = hasRouteAccess(user, "/donhang");
+  const refreshOrderList = ["/don-hang", "/ke-hoach-giao-hang"].includes(background?.pathname);
+
+  useLayoutEffect(() => {
+    if (isOrderForm) savedForm.current = location;
+    else if (!modalPrint) {
+      savedForm.current = null;
+      savedPage.current = isPrintPage ? null : location;
+    }
+  }, [location, isOrderForm, isPrintPage, modalPrint]);
+
   const fallbackPath = getDefaultPathForUser(user);
 
   useEffect(() => {
     setCompany(null);
-    if (isPrintPage) return;
+    if (standalonePrint) return;
 
     const controller = new AbortController();
     api.get("/cong-ty", { signal: controller.signal })
@@ -79,7 +103,7 @@ const Dashboard = () => {
         if (!controller.signal.aborted) console.error("Lỗi lấy thông tin công ty:", error);
       });
     return () => controller.abort();
-  }, [isPrintPage, token]);
+  }, [standalonePrint, token]);
 
   // Calculate responsive header height
   const getHeaderMarginTop = () => {
@@ -111,12 +135,15 @@ const Dashboard = () => {
 
   return (
     <Box sx={{ display: "flex" }}>
-      {!isPrintPage && (
-        <Header company={company} onToggleSidebar={() => setCollapsed(!collapsed)} />
+      {!standalonePrint && (
+        <Box inert={Boolean(background)} sx={{ display: modalPrint ? "none" : "contents" }}>
+          <Header company={company} onToggleSidebar={() => setCollapsed(!collapsed)} />
+          <Sidebar company={company} collapsed={collapsed} />
+        </Box>
       )}
-      {!isPrintPage && <Sidebar company={company} collapsed={collapsed} />}
       <Box
         component="main"
+        inert={Boolean(background && formLocation && canOpenOrderForm)}
         className="bg-gray-100"
         sx={{
           transition: "all 0.3s",
@@ -126,7 +153,7 @@ const Dashboard = () => {
           minHeight: isPrintPage
             ? "100vh"
             : `calc(100vh - ${headerMarginTop}px)`,
-          display: "flex",
+          display: modalPrint ? "none" : "flex",
           flexDirection: "column",
           transition: theme.transitions.create("margin-left", {
             easing: theme.transitions.easing.sharp,
@@ -134,7 +161,7 @@ const Dashboard = () => {
           }),
         }}
       >
-        <Routes>
+        <Routes location={background || location}>
           <Route path="/" element={renderProtected("/", <DashboardPage />)} />
           <Route
             path="/don-hang/*"
@@ -389,6 +416,21 @@ const Dashboard = () => {
           <Route path="*" element={<Navigate to={fallbackPath} replace />} />
         </Routes>
       </Box>
+      {background && formLocation && canOpenOrderForm && (
+        <Routes location={formLocation}>
+          <Route path="/donhang/create" element={<DonHangForm inDialog active={!modalPrint} refreshOrderList={refreshOrderList} />} />
+          <Route path="/donhang/:id/edit" element={<DonHangForm inDialog active={!modalPrint} refreshOrderList={refreshOrderList} />} />
+        </Routes>
+      )}
+      {background && isOrderForm && !canOpenOrderForm && <Navigate to={fallbackPath} replace />}
+      {modalPrint && (
+        <Box sx={{ width: "100%" }}>
+          <Routes>
+            <Route path="/donhang/:id/print" element={renderProtected("/donhang", <DonHangPrintPreview />)} />
+            <Route path="/donhang/:id/delivery-note" element={renderProtected("/donhang", <DonHangDeliveryNotePrintPreview />)} />
+          </Routes>
+        </Box>
+      )}
     </Box>
   );
 };
