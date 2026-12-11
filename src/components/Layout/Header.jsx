@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   AppBar,
   Toolbar,
@@ -23,7 +23,6 @@ import { useSelector } from "react-redux";
 import { getAuthSelector } from "../../redux/selector";
 import { useNavigate } from "react-router-dom";
 import { api, API_URL } from "../../config/api";
-import debounce from "lodash/debounce";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import { hasRouteAccess } from "../../config/permissions";
 import { toast } from "sonner";
@@ -78,37 +77,43 @@ const Header = ({ company, onToggleSidebar }) => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const fetchSearchResults = useCallback(
-    debounce(async (query) => {
-      if (!query.trim()) {
-        setResults({ donHang: [] });
-        setIsSearching(false);
-        return;
-      }
-      setIsSearching(true);
-      try {
-        // 🔥 CHIẾN THUẬT: Không ép cứng types. 
-        // Thả cho Backend quét mọi ngóc ngách (quét cả tên Khách Hàng, Bệnh nhân) như cũ
-        const res = await api.get(`/search?q=${query}`);
+  const latestSearch = useRef("");
 
-        // Nhưng UI thì chỉ hứng đúng mảng donHang để hiển thị
-        setResults({
-          donHang: res.data?.data?.donHang || []
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query) return;
+
+    const controller = new AbortController();
+    const isCurrent = () => !controller.signal.aborted && latestSearch.current === searchQuery;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.get("/search", {
+          params: { q: query, types: "donhang" },
+          signal: controller.signal,
         });
+        if (isCurrent()) setResults({ donHang: data?.data?.donHang || [] });
       } catch (error) {
-        console.error("Lỗi tìm kiếm:", error);
+        if (isCurrent()) console.error("Lỗi tìm kiếm:", error);
       } finally {
-        setIsSearching(false);
+        if (isCurrent()) setIsSearching(false);
       }
-    }, 500),
-    []
-  );
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   const handleSearchChange = (e) => {
     const value = e.target.value;
-    setSearchQuery(value);
+    if (value !== searchQuery) {
+      latestSearch.current = value;
+      setResults({ donHang: [] });
+      setIsSearching(Boolean(value.trim()));
+      setSearchQuery(value);
+    }
     setIsDropdownOpen(true);
-    fetchSearchResults(value);
   };
 
   const fetchTodos = async () => {
