@@ -273,92 +273,96 @@ export default function NhapKhoDetailModal({ phieu, onClose, onUpdated }) {
                         ) : fullPhieu ? (
                             <div className="p-4 flex flex-col gap-5">
                                 {/* Meta info */}
-                                <div className="flex flex-col gap-2 bg-gray-100 rounded-lg p-3">
-                                    {/* Trạng thái nhập */}
-                                    <div className="flex items-center gap-2 text-base">
-                                        <span className="text-gray-500 w-28 shrink-0">Nhập kho:</span>
-                                        <span className={`text-base text-white font-medium px-2.5 py-0.5 ${fullPhieu.trangThaiNhap === "Đã nhận" ? "bg-green-500" : "bg-yellow-500"
-                                            }`}>
-                                            {fullPhieu.trangThaiNhap}
-                                        </span>
-                                    </div>
-                                    {/* Trạng thái thanh toán */}
-                                    <div className="flex items-center gap-2 text-base">
-                                        <span className="text-gray-500 w-28 shrink-0">Thanh toán:</span>
-                                        <span className={`text-base text-white font-medium px-2.5 py-0.5 ${fullPhieu.trangThaiThanhToan === "Đã thanh toán" ? "bg-green-500" : "bg-orange-400"
-                                            }`}>
-                                            {fullPhieu.trangThaiThanhToan}
-                                        </span>
-                                    </div>
-                                    <InfoRow label="Ngày tạo" value={formatNgay(fullPhieu.ngayTao)} />
-                                    {fullPhieu.ngayNhan && (
-                                        <InfoRow label="Ngày nhận" value={formatNgay(fullPhieu.ngayNhan)} />
-                                    )}
-                                    <InfoRow label="Người tạo" value={fullPhieu.nguoiTao} />
-                                    <InfoRow label="Nhà cung cấp" value={fullPhieu.nhaCungCap?.ten} />
-                                    <InfoRow label="VAT" value={fullPhieu.VAT ? "CÓ" : "KHÔNG"} />
-                                    {fullPhieu.ghiChu && (
-                                        <InfoRow label="Ghi chú" value={fullPhieu.ghiChu} />
-                                    )}
-                                    {/* Phí phát sinh */}
-                                    <div className="flex items-center gap-2 text-base">
-                                        <span className="text-gray-500 w-28 shrink-0">Phí phát sinh:</span>
-                                        {editingPhiPhatSinh ? (
-                                            <div className="flex items-center gap-2 flex-1 flex-wrap">
-                                                <input
-                                                    type="number"
-                                                    min={0}
-                                                    autoFocus
-                                                    value={phiPhatSinhInput}
-                                                    onChange={(e) => setPhiPhatSinhInput(e.target.value)}
-                                                    className="border rounded px-2 py-1 text-base w-32 focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
-                                                />
-                                                <input
-                                                    type="text"
-                                                    placeholder="Lí do (VD: phí vận chuyển)"
-                                                    value={lyDoPhiPhatSinhInput}
-                                                    onChange={(e) => setLyDoPhiPhatSinhInput(e.target.value)}
-                                                    onKeyDown={(e) => e.key === "Enter" && handleSavePhiPhatSinh()}
-                                                    className="border rounded px-2 py-1 text-base flex-1 min-w-[160px] focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={handleSavePhiPhatSinh}
-                                                    disabled={savingPhiPhatSinh}
-                                                    className="text-base font-medium text-white bg-green-500 hover:bg-green-600 px-2.5 py-1 rounded disabled:opacity-60"
-                                                >
-                                                    {savingPhiPhatSinh ? "..." : "Lưu"}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setEditingPhiPhatSinh(false)}
-                                                    disabled={savingPhiPhatSinh}
-                                                    className="text-base font-medium text-gray-600 hover:bg-gray-100 px-2.5 py-1 rounded border border-gray-300"
-                                                >
-                                                    Hủy
-                                                </button>
-                                            </div>
-                                        ) : (
-                                            <div className="flex items-center gap-2">
-                                                <span>
-                                                    {fullPhieu.phiPhatSinh
-                                                        ? Number(fullPhieu.phiPhatSinh).toLocaleString("vi-VN") + " ₫"
-                                                        : "—"}
-                                                    {fullPhieu.phiPhatSinh > 0 && fullPhieu.lyDoPhiPhatSinh && (
-                                                        <span className="text-gray-500"> — {fullPhieu.lyDoPhiPhatSinh}</span>
-                                                    )}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleOpenEditPhiPhatSinh}
-                                                    title={isLocked ? "Phiếu đã nhận" : "Sửa phí phát sinh"}
-                                                    className={`w-6 h-6 flex items-center justify-center rounded-full transition ${isLocked ? "opacity-40 cursor-not-allowed" : "hover:bg-gray-200"
-                                                        }`}
-                                                >
-                                                    <EditIcon sx={{ fontSize: 16 }} />
-                                                </button>
-                                            </div>
+                                <div className="grid gap-x-6 gap-y-2 rounded-lg bg-gray-100 p-3 md:grid-cols-2">
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        {/* Trạng thái nhập */}
+                                        <div className="flex items-center gap-2 text-base">
+                                            <span className="text-gray-500 w-28 shrink-0">Nhập kho:</span>
+                                            <span className={`text-base text-white font-medium px-2.5 py-0.5 ${fullPhieu.trangThaiNhap === "Đã nhận" ? "bg-green-500" : "bg-yellow-500"
+                                                }`}>
+                                                {fullPhieu.trangThaiNhap}
+                                            </span>
+                                        </div>
+                                        {/* Trạng thái thanh toán */}
+                                        <div className="flex items-center gap-2 text-base">
+                                            <span className="text-gray-500 w-28 shrink-0">Thanh toán:</span>
+                                            <span className={`text-base text-white font-medium px-2.5 py-0.5 ${fullPhieu.trangThaiThanhToan === "Đã thanh toán" ? "bg-green-500" : "bg-orange-400"
+                                                }`}>
+                                                {fullPhieu.trangThaiThanhToan}
+                                            </span>
+                                        </div>
+                                        <InfoRow label="Ngày tạo" value={formatNgay(fullPhieu.ngayTao)} />
+                                        {fullPhieu.ngayNhan && (
+                                            <InfoRow label="Ngày nhận" value={formatNgay(fullPhieu.ngayNhan)} />
                                         )}
+                                    </div>
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        <InfoRow label="Người tạo" value={fullPhieu.nguoiTao} />
+                                        <InfoRow label="Nhà cung cấp" value={fullPhieu.nhaCungCap?.ten} />
+                                        <InfoRow label="VAT" value={fullPhieu.VAT ? "CÓ" : "KHÔNG"} />
+                                        {fullPhieu.ghiChu && (
+                                            <InfoRow label="Ghi chú" value={fullPhieu.ghiChu} />
+                                        )}
+                                        {/* Phí phát sinh */}
+                                        <div className="flex items-center gap-2 text-base">
+                                            <span className="text-gray-500 w-28 shrink-0">Phí phát sinh:</span>
+                                            {editingPhiPhatSinh ? (
+                                                <div className="flex items-center gap-2 flex-1 flex-wrap">
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        autoFocus
+                                                        value={phiPhatSinhInput}
+                                                        onChange={(e) => setPhiPhatSinhInput(e.target.value)}
+                                                        className="border rounded px-2 py-1 text-base w-32 focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Lí do (VD: phí vận chuyển)"
+                                                        value={lyDoPhiPhatSinhInput}
+                                                        onChange={(e) => setLyDoPhiPhatSinhInput(e.target.value)}
+                                                        onKeyDown={(e) => e.key === "Enter" && handleSavePhiPhatSinh()}
+                                                        className="border rounded px-2 py-1 text-base flex-1 min-w-[160px] focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleSavePhiPhatSinh}
+                                                        disabled={savingPhiPhatSinh}
+                                                        className="text-base font-medium text-white bg-green-500 hover:bg-green-600 px-2.5 py-1 rounded disabled:opacity-60"
+                                                    >
+                                                        {savingPhiPhatSinh ? "..." : "Lưu"}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingPhiPhatSinh(false)}
+                                                        disabled={savingPhiPhatSinh}
+                                                        className="text-base font-medium text-gray-600 hover:bg-gray-100 px-2.5 py-1 rounded border border-gray-300"
+                                                    >
+                                                        Hủy
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-2">
+                                                    <span>
+                                                        {fullPhieu.phiPhatSinh
+                                                            ? Number(fullPhieu.phiPhatSinh).toLocaleString("vi-VN") + " ₫"
+                                                            : "—"}
+                                                        {fullPhieu.phiPhatSinh > 0 && fullPhieu.lyDoPhiPhatSinh && (
+                                                            <span className="text-gray-500"> — {fullPhieu.lyDoPhiPhatSinh}</span>
+                                                        )}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleOpenEditPhiPhatSinh}
+                                                        title={isLocked ? "Phiếu đã nhận" : "Sửa phí phát sinh"}
+                                                        className={`w-6 h-6 flex items-center justify-center rounded-full transition ${isLocked ? "opacity-40 cursor-not-allowed" : "hover:bg-gray-200"
+                                                            }`}
+                                                    >
+                                                        <EditIcon sx={{ fontSize: 16 }} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 
