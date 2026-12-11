@@ -1055,16 +1055,6 @@ const KeHoachGiaoHangTable = () => {
                   </button>
                 </span>
               )}
-              {appliedDapMaiSu && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-base font-medium text-blue-700">
-                  Đắp mài sứ
-                  <button type="button" aria-label="Bỏ bộ lọc Đắp mài sứ"
-                    onClick={() => dispatch(setKeHoachGiaoHangPageFilter({ appliedDapMaiSu: false }))}
-                    className="ml-0.5 flex items-center hover:text-blue-900">
-                    <CloseIcon sx={{ fontSize: 12 }} />
-                  </button>
-                </span>
-              )}
               {appliedTrangThai.map((status) => (
                 <span
                   key={status}
@@ -1088,6 +1078,16 @@ const KeHoachGiaoHangTable = () => {
                   </button>
                 </span>
               ))}
+              {appliedDapMaiSu && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-base font-medium text-blue-700">
+                  Đắp mài sứ
+                  <button type="button" aria-label="Bỏ bộ lọc Đắp mài sứ"
+                    onClick={() => dispatch(setKeHoachGiaoHangPageFilter({ appliedDapMaiSu: false }))}
+                    className="ml-0.5 flex items-center hover:text-blue-900">
+                    <CloseIcon sx={{ fontSize: 12 }} />
+                  </button>
+                </span>
+              )}
             </div>
           </div>
 
