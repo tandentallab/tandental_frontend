@@ -1365,6 +1365,7 @@ const DonHangPage = () => {
 
       <DonHangDetailPanel
         donHang={selectedDonHang}
+          printInDialog
         onClose={() => setSelectedDonHangId(null)}
       />
 

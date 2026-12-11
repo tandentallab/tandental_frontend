@@ -1415,6 +1415,7 @@ const KeHoachGiaoHangTable = () => {
       {selectedDonHang && (
         <DonHangDetailPanel
           donHang={selectedDonHang}
+            printInDialog
           onClose={() => setSelectedDonHang(null)}
         />
       )}

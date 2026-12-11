@@ -53,6 +53,7 @@ const DonHangDetailPanel = (props) => {
   const [loadedDonHang, setLoadedDonHang] = useState(null);
   const fullDonHang = loadedDonHang?._id === donHang?._id ? loadedDonHang : donHang;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [printPreview, setPrintPreview] = useState(null);
 
   useEffect(() => {
     if (donHang) {
@@ -126,8 +127,13 @@ const DonHangDetailPanel = (props) => {
     navigate(`/donhang/${donHang._id}/edit`);
   };
 
-  const handlePrint = () => {
-    navigate(`/donhang/${donHang._id}/print`);
+  const openPrintPreview = (type) => {
+    const path = `/donhang/${donHang._id}/${type}`;
+    if (props.printInDialog) {
+      setPrintPreview({ path, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
+    } else {
+      navigate(path);
+    }
   };
 
   const handleDelete = () => {
@@ -618,14 +624,14 @@ const DonHangDetailPanel = (props) => {
           <div className="border-t bg-white px-3 py-2.5 flex gap-2 shrink-0">
             {renderFlowButton()}
             <button
-              onClick={() => navigate(`/donhang/${donHang._id}/print`)}
+              onClick={() => openPrintPreview("print")}
               className="flex-1 py-2 rounded-lg font-medium text-base bg-blue-500 hover:bg-blue-600 text-white transition flex items-center justify-center gap-1.5"
             >
               <PrintIcon />
               Phiếu chỉ định
             </button>
             <button
-              onClick={() => navigate(`/donhang/${donHang._id}/delivery-note`)}
+              onClick={() => openPrintPreview("delivery-note")}
               className="flex-1 py-2 rounded-lg font-medium text-base bg-orange-500 hover:bg-orange-600 text-white transition flex items-center justify-center gap-1.5"
             >
               <LocalShippingIcon />
@@ -657,6 +663,31 @@ const DonHangDetailPanel = (props) => {
       )}
 
       {/* Delete confirm dialog */}
+      {printPreview && donHang && (
+        <Dialog
+          open
+          onClose={() => setPrintPreview(null)}
+          aria-labelledby="order-print-dialog-title"
+          maxWidth="md"
+          fullWidth
+          fullScreen={isVerySmall}
+        >
+          <DialogTitle id="order-print-dialog-title"
+            className="flex items-center justify-between gap-2 bg-[#00a8ff] text-white">
+            {printPreview.title}
+            <button type="button" aria-label="Đóng phiếu" className="text-2xl leading-none"
+              onClick={() => setPrintPreview(null)}>&times;</button>
+          </DialogTitle>
+          <DialogContent sx={{ p: 0 }}>
+            <iframe
+              src={`${printPreview.path}?dialog=1`}
+              title={printPreview.title}
+              className="block h-[75dvh] w-full border-0"
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
       <Dialog
         open={showDeleteConfirm}
         sx={{ zIndex: 9999 }}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../config/api";
 import { QRCodeSVG } from "qrcode.react";
 import ViTriRangTheoHam from "./ViTriRangTheoHam";
@@ -90,6 +90,8 @@ const getProductionStages = (donHang) => {
 const DonHangPrintPreview = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const inDialog = params.get("dialog") === "1";
   const [loading, setLoading] = useState(true);
   const [donHang, setDonHang] = useState(null);
 
@@ -168,15 +170,17 @@ const DonHangPrintPreview = () => {
   return (
     <div className="min-h-screen bg-gray-300 relative">
       {/* Toolbar - chỉ hiện trên màn hình, ẩn khi in */}
-      <div className="no-print h-10 bg-[#00a8ff] flex justify-between items-center px-4">
-        <span className="text-white font-medium">PHIẾU CHỈ ĐỊNH</span>
-        <button
-          onClick={() => navigate(-1)}
-          className="text-white text-2xl font-bold leading-none hover:text-gray-200 transition"
-        >
-          &times;
-        </button>
-      </div>
+      {!inDialog && (
+        <div className="no-print h-10 bg-[#00a8ff] flex justify-between items-center px-4">
+          <span className="text-white font-medium">PHIẾU CHỈ ĐỊNH</span>
+          <button
+            onClick={() => navigate(-1)}
+            className="text-white text-2xl font-bold leading-none hover:text-gray-200 transition"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       <button
         onClick={() => window.print()}

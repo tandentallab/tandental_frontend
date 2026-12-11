@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../config/api";
 import { getTenSanPhamDong } from "../../data/sanPhamConfig";
 
 const DonHangDeliveryNotePrintPreview = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const inDialog = params.get("dialog") === "1";
   const [loading, setLoading] = useState(true);
   const [donHang, setDonHang] = useState(null);
   const [company, setCompany] = useState(null);
@@ -125,15 +127,17 @@ const DonHangDeliveryNotePrintPreview = () => {
 
   return (
     <div className="min-h-screen bg-gray-200">
-      <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4">
-        <span className="text-white font-medium text-base">Phiếu giao hàng</span>
-        <button
-          onClick={() => navigate(-1)}
-          className="text-white text-2xl font-bold leading-none hover:text-gray-200 transition"
-        >
-          &times;
-        </button>
-      </div>
+      {!inDialog && (
+        <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4">
+          <span className="text-white font-medium text-base">Phiếu giao hàng</span>
+          <button
+            onClick={() => navigate(-1)}
+            className="text-white text-2xl font-bold leading-none hover:text-gray-200 transition"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col items-center print:items-start py-6 px-4 print:p-0">
         <div
@@ -175,12 +179,14 @@ const DonHangDeliveryNotePrintPreview = () => {
           >
             In trang này (Ctrl+P)
           </button>
-          <button
-            onClick={() => navigate(-1)}
-            className="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500 transition"
-          >
-            Quay lại
-          </button>
+          {!inDialog && (
+            <button
+              onClick={() => navigate(-1)}
+              className="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500 transition"
+            >
+              Quay lại
+            </button>
+          )}
         </div>
       </div>
 
