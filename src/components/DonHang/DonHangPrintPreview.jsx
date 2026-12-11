@@ -98,7 +98,7 @@ const DonHangPrintPreview = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const res = await api.get(`/donhang/${id}`);
+        const res = await api.get(`/donhang/${id}`, { params: { view: "print" } });
         // Handle both response structures
         const donHangData = res.data?.data || res.data;
         if (donHangData) {
@@ -319,7 +319,7 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
                 </div>
               )}
 
-              {donHang.nhaKhoa.moTa && (
+              {donHang.nhaKhoa?.moTa && (
                 <div style={{ marginBottom: "6px" }}>
                   <div>Yêu cầu kỹ thuật:</div>
                   <div style={{ fontWeight: "bold", whiteSpace: "pre-wrap" }}>{donHang.nhaKhoa.moTa}</div>

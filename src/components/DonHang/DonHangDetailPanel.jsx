@@ -59,7 +59,30 @@ const DonHangDetailPanel = (props) => {
   const [printDocument, setPrintDocument] = useState(null);
   const [detailErrorId, setDetailErrorId] = useState(null);
   const [detailRetry, setDetailRetry] = useState(0);
-  const printOrder = loadedDonHang?._id === donHang?._id ? loadedDonHang : null;
+  const [previewOrder, setPreviewOrder] = useState(null);
+  const [previewError, setPreviewError] = useState(false);
+  const hasFullPrintOrder = Boolean(donHang && loadedDonHang?._id === donHang._id);
+  const printOrder = hasFullPrintOrder ? loadedDonHang : previewOrder;
+  const printOrderId = printPreview?.type === "print" && printPreview.orderId === donHang?._id
+    ? printPreview.orderId
+    : null;
+
+  useEffect(() => {
+    if (!printOrderId || hasFullPrintOrder) return;
+    const controller = new AbortController();
+    setPreviewError(false);
+    api.get(`/donhang/${printOrderId}`, {
+      params: { view: "print" },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (data?.data?._id === printOrderId) setPreviewOrder(data.data);
+      else setPreviewError(true);
+    }).catch(() => {
+      if (!controller.signal.aborted) setPreviewError(true);
+    });
+    return () => controller.abort();
+  }, [printOrderId, hasFullPrintOrder, detailRetry]);
 
   const closePrintPreview = () => {
     setPrintPreview(null);
@@ -163,6 +186,8 @@ const DonHangDetailPanel = (props) => {
     const path = `/donhang/${donHang._id}/${type}`;
     if (props.printInDialog) {
       setPrintDocument(null);
+      setPreviewOrder(null);
+      setPreviewError(false);
       setPrintPreview({ path, type, orderId: donHang._id, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
     } else {
       navigate(path);
@@ -742,7 +767,7 @@ const DonHangDetailPanel = (props) => {
             {printPreview.type === "print" && printDocument && ReactDOM.createPortal(
               printOrder ? (
                 <DonHangPrintSheet donHang={printOrder} inDialog />
-              ) : detailErrorId === donHang._id ? (
+              ) : previewError && detailErrorId === donHang._id ? (
                 <div className="p-4" role="alert">
                   Không thể tải chi tiết đơn hàng.
                   <button
