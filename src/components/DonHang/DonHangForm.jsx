@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactDOM from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -71,6 +71,17 @@ const QuickAddField = ({ label, value, onChange, placeholder, type = "text" }) =
   </div>
 );
 
+const loadContactOptions = async (url, params, signal) => {
+  const { data } = await api.get(url, { params: { view: "order-lookup", ...params }, signal });
+  return {
+    rows: data.data.map((item) => ({
+      ...item,
+      nameDisplay: item.tenGiaoDich || item.hoVaTen,
+    })),
+    hasMore: data.hasMore,
+  };
+};
+
 const SearchInput = ({
   value,
   onChange,
@@ -79,8 +90,9 @@ const SearchInput = ({
   label,
   showAddNew = false,
   onAddNew,
-  onOpen,
-  loading = false,
+  lookup,
+  onPickLocal,
+  lookupEnabled = true,
   // Tìm thêm ở nguồn ngoài (vd CRM) khi danh sách có sẵn không khớp:
   // remoteSearch(term) -> Promise<[{ key, label, sub }]>, onPickRemote(item) -> Promise
   remoteSearch,
@@ -93,15 +105,48 @@ const SearchInput = ({
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [pickingRemote, setPickingRemote] = useState(null);
   const wrapperRef = useRef(null);
+  const [matches, setMatches] = useState(null);
+  const [lookupError, setLookupError] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const term = value ? "" : searchTerm.trim();
+  const shouldLoadOptions = Boolean(lookup && lookupEnabled && (isOpen || !term));
+
+  useEffect(() => {
+    if (!shouldLoadOptions) return;
+    const controller = new AbortController();
+    setLookupError(false);
+    const timer = setTimeout(async () => {
+      try {
+        const result = await lookup(term, offset, controller.signal);
+        if (controller.signal.aborted) return;
+        setMatches((previous) => ({
+          term,
+          offset,
+          rows: offset && previous?.term === term ? [...previous.rows, ...result.rows] : result.rows,
+          hasMore: result.hasMore,
+        }));
+      } catch {
+        if (!controller.signal.aborted) setLookupError(true);
+      }
+    }, term && !offset ? 180 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [lookup, shouldLoadOptions, term, offset, retry]);
+
+  const currentMatches = matches?.term === term ? matches : null;
+  const loading = Boolean(lookup && lookupEnabled && !lookupError && !currentMatches);
 
   useEffect(() => {
     if (value && options.length > 0) {
       const selectedOpt = options.find((o) => o._id === value);
       if (selectedOpt) setSearchTerm(selectedOpt.nameDisplay || "");
-    } else if (!value) {
+    } else if (!value && !lookup) {
       setSearchTerm("");
     }
-  }, [value, options]);
+  }, [value, options, lookup]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -112,13 +157,12 @@ const SearchInput = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Mở dropdown + gọi callback để component cha lazy-fetch dữ liệu khi cần
   const openDropdown = () => {
     setIsOpen(true);
-    if (onOpen) onOpen();
+
   };
 
-  const filteredOptions = options.filter((opt) =>
+  const filteredOptions = lookup ? currentMatches?.rows || [] : options.filter((opt) =>
     (opt?.nameDisplay || "")
       .toLowerCase()
       .includes((searchTerm || "").toLowerCase())
@@ -127,7 +171,7 @@ const SearchInput = ({
   // Chỉ tìm nguồn ngoài khi danh sách có sẵn đã tải xong mà không có kết quả
   const remoteTerm = (searchTerm || "").trim();
   const shouldSearchRemote =
-    Boolean(remoteSearch) && isOpen && !loading && filteredOptions.length === 0 && remoteTerm.length >= 2;
+    Boolean(remoteSearch) && isOpen && !value && !loading && !lookupError && filteredOptions.length === 0 && remoteTerm.length >= 2;
 
   useEffect(() => {
     if (!shouldSearchRemote) {
@@ -135,20 +179,20 @@ const SearchInput = ({
       setRemoteLoading(false);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     setRemoteLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const results = await remoteSearch(remoteTerm);
-        if (!cancelled) setRemoteResults(results || []);
+        const results = await remoteSearch(remoteTerm, controller.signal);
+        if (!controller.signal.aborted) setRemoteResults(results || []);
       } catch (err) {
-        if (!cancelled) setRemoteResults([]);
+        if (!controller.signal.aborted) setRemoteResults([]);
       } finally {
-        if (!cancelled) setRemoteLoading(false);
+        if (!controller.signal.aborted) setRemoteLoading(false);
       }
-    }, 400);
+    }, 200);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,6 +229,8 @@ const SearchInput = ({
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
+            setOffset(0);
+            setLookupError(false);
             openDropdown();
             if (value) onChange("");
           }}
@@ -194,6 +240,8 @@ const SearchInput = ({
           <button
             onClick={() => {
               setSearchTerm("");
+              setOffset(0);
+              setLookupError(false);
               onChange("");
             }}
             className="absolute right-0 top-0 text-gray-400 hover:text-gray-600 font-bold"
@@ -207,6 +255,10 @@ const SearchInput = ({
               <div className="px-3 py-2 text-base text-gray-500 italic">
                 Đang tải...
               </div>
+            ) : lookupError ? (
+              <button type="button" className="px-3 py-2 text-sm text-blue-600" onClick={() => setRetry((attempt) => attempt + 1)}>
+                Không tải được danh sách. Thử lại
+              </button>
             ) : filteredOptions.length > 0 ? (
               filteredOptions.map((opt) => (
                 <div
@@ -214,6 +266,8 @@ const SearchInput = ({
                   className="px-3 py-2 text-base hover:bg-gray-100 cursor-pointer"
                   onClick={() => {
                     setSearchTerm(opt.nameDisplay);
+                    setOffset(0);
+                    onPickLocal?.(opt);
                     onChange(opt._id);
                     setIsOpen(false);
                   }}
@@ -256,6 +310,13 @@ const SearchInput = ({
                   </div>
                 ))}
               </>
+            )}
+            {lookup && currentMatches?.hasMore && !lookupError && (
+              <button type="button" disabled={currentMatches.offset !== offset}
+                className="w-full border-t px-3 py-2 text-sm text-blue-600 disabled:opacity-50"
+                onClick={() => setOffset(currentMatches.rows.length)}>
+                {currentMatches.offset === offset ? "Xem thêm" : "Đang tải..."}
+              </button>
             )}
             {showAddNew && (
               <div
@@ -303,15 +364,6 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
   const [allBenhNhan, setAllBenhNhan] = useState([]);
   const [sanPhamList, setSanPhamList] = useState([]);
   const [selectedNhaKhoaInfo, setSelectedNhaKhoaInfo] = useState(null);
-
-  // Cờ đánh dấu đã fetch xong / đang fetch dữ liệu lớn (nha khoa, bác sĩ, bệnh nhân)
-  // để chỉ fetch 1 lần khi người dùng thực sự mở dropdown, không fetch ngay khi vào trang
-  const [nhaKhoaLoaded, setNhaKhoaLoaded] = useState(false);
-  const [bacSiLoaded, setBacSiLoaded] = useState(false);
-  const [benhNhanLoaded, setBenhNhanLoaded] = useState(false);
-  const [loadingNhaKhoa, setLoadingNhaKhoa] = useState(false);
-  const [loadingBacSi, setLoadingBacSi] = useState(false);
-  const [loadingBenhNhan, setLoadingBenhNhan] = useState(false);
 
   // Quick-add modal states
   const [yeuCauThuModal, setYeuCauThuModal] = useState({ open: false, spIndex: null });
@@ -434,30 +486,18 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
     return Array.from(map.values());
   };
 
-  // ===== LAZY FETCH: chỉ gọi API khi người dùng thực sự mở dropdown =====
-  const fetchNhaKhoaData = async () => {
-    if (nhaKhoaLoaded || loadingNhaKhoa) return;
-    setLoadingNhaKhoa(true);
-    try {
-      const res = await api.get("/nhakhoa");
-      const list = (res.data.data || res.data || []).map((nk) => ({
-        ...nk,
-        nameDisplay: nk.tenGiaoDich || nk.hoVaTen,
-      }));
-      setNhaKhoasList((prev) => mergeById(prev, list));
-      setNhaKhoaLoaded(true);
-    } catch (err) {
-      console.error("Lỗi tải nha khoa:", err);
-      toast.error("Không thể tải danh sách nha khoa");
-    } finally {
-      setLoadingNhaKhoa(false);
-    }
-  };
+  const lookupNhaKhoa = useCallback((q, offset, signal) =>
+    loadContactOptions("/nhakhoa", { q, offset }, signal), []);
+  const clinicId = formData.nhaKhoa;
+  const lookupBacSi = useCallback((q, offset, signal) =>
+    loadContactOptions("/nguoilienhe", { nhaKhoa: clinicId, q, offset }, signal), [clinicId]);
+  const lookupBenhNhan = useCallback((q, offset, signal) =>
+    loadContactOptions("/benhnhan", { nhaKhoa: clinicId, q, offset }, signal), [clinicId]);
 
   // Nha khoa chỉ được thêm mới bên CRM: gõ tên không có sẵn thì tìm bên CRM,
   // chọn thì lab tạo nha khoa từ thông tin CRM rồi gán vào đơn.
-  const timNhaKhoaBenCrm = async (term) => {
-    const res = await api.get("/nhakhoa/crm", { params: { q: term } });
+  const timNhaKhoaBenCrm = async (term, signal) => {
+    const res = await api.get("/nhakhoa/crm", { params: { q: term }, signal });
     return (res.data || []).map((kh) => ({
       key: kh.crmId,
       label: kh.ten,
@@ -474,44 +514,6 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
       toast.success(`Đã lấy nha khoa "${nk.nameDisplay}" từ CRM`);
     } catch (err) {
       toast.error(err.response?.data?.message || "Không lấy được nha khoa từ CRM");
-    }
-  };
-
-  const fetchBacSiData = async () => {
-    if (bacSiLoaded || loadingBacSi) return;
-    setLoadingBacSi(true);
-    try {
-      const res = await api.get("/nguoilienhe");
-      const list = (res.data.data || res.data || []).map((bs) => ({
-        ...bs,
-        nameDisplay: bs.hoVaTen,
-      }));
-      setAllBacSi((prev) => mergeById(prev, list));
-      setBacSiLoaded(true);
-    } catch (err) {
-      console.error("Lỗi tải bác sĩ:", err);
-      toast.error("Không thể tải danh sách bác sĩ");
-    } finally {
-      setLoadingBacSi(false);
-    }
-  };
-
-  const fetchBenhNhanData = async () => {
-    if (benhNhanLoaded || loadingBenhNhan) return;
-    setLoadingBenhNhan(true);
-    try {
-      const res = await api.get("/benhnhan");
-      const list = (res.data.data || res.data || []).map((bn) => ({
-        ...bn,
-        nameDisplay: bn.hoVaTen,
-      }));
-      setAllBenhNhan((prev) => mergeById(prev, list));
-      setBenhNhanLoaded(true);
-    } catch (err) {
-      console.error("Lỗi tải bệnh nhân:", err);
-      toast.error("Không thể tải danh sách bệnh nhân");
-    } finally {
-      setLoadingBenhNhan(false);
     }
   };
 
@@ -1097,23 +1099,27 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                           benhNhan: "",
                         });
                       }}
-                      onOpen={fetchNhaKhoaData}
-                      loading={loadingNhaKhoa}
+                      lookup={lookupNhaKhoa}
+                      lookupEnabled={active}
+                      onPickLocal={(item) => setNhaKhoasList((prev) => mergeById(prev, [item]))}
                       remoteSearch={timNhaKhoaBenCrm}
                       onPickRemote={chonNhaKhoaTuCrm}
                       remoteLabel="CRM"
                     />
                     <SearchInput
+                      key={`doctor-${clinicId}`}
                       label="Bác sĩ"
                       options={bacSiList}
                       value={formData.bacSi}
                       onChange={(val) => setFormData({ ...formData, bacSi: val })}
                       showAddNew={true}
                       onAddNew={(term) => setQuickAddBacSi(s => ({ ...s, open: true, form: { ...s.form, hoVaTen: term || "" } }))}
-                      onOpen={fetchBacSiData}
-                      loading={loadingBacSi}
+                      lookup={lookupBacSi}
+                      lookupEnabled={active && Boolean(clinicId)}
+                      onPickLocal={(item) => setAllBacSi((prev) => mergeById(prev, [item]))}
                     />
                     <SearchInput
+                      key={`patient-${clinicId}`}
                       label="Bệnh nhân"
                       options={benhNhanList}
                       value={formData.benhNhan}
@@ -1122,8 +1128,9 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                       }
                       showAddNew={true}
                       onAddNew={(term) => setQuickAddBenhNhan(s => ({ ...s, open: true, form: { ...s.form, hoVaTen: term || "" } }))}
-                      onOpen={fetchBenhNhanData}
-                      loading={loadingBenhNhan}
+                      lookup={lookupBenhNhan}
+                      lookupEnabled={active && Boolean(clinicId)}
+                      onPickLocal={(item) => setAllBenhNhan((prev) => mergeById(prev, [item]))}
                     />
                   </div>
                   <div className="w-full sm:w-[40%] p-4 flex flex-col gap-2">
