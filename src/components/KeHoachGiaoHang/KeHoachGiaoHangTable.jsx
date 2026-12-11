@@ -152,6 +152,7 @@ const KeHoachGiaoHangTable = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [showFilter, setShowFilter] = useState(false);
+  const nhaKhoaLoaded = useRef(false);
   const [openDateModal, setOpenDateModal] = useState(null);
   const [openPickerModal, setOpenPickerModal] = useState(null);
   const [nhaKhoaSearch, setNhaKhoaSearch] = useState("");
@@ -195,7 +196,6 @@ const KeHoachGiaoHangTable = () => {
 
   useEffect(() => {
     dispatch(fetchThongKe());
-    dispatch(fetchNhaKhoa());
   }, [dispatch]);
 
   useEffect(() => {
@@ -228,7 +228,7 @@ const KeHoachGiaoHangTable = () => {
   }, []);
 
   const loadData = useCallback(() => {
-    const params = { page, limit: ROWS_PER_PAGE, sortBy: "henGiao" };
+    const params = { page, limit: ROWS_PER_PAGE, sortBy: "henGiao", includeStats: false, view: "table" };
 
     if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (appliedNhaKhoa) params.nhaKhoa = appliedNhaKhoa._id;
@@ -244,8 +244,7 @@ const KeHoachGiaoHangTable = () => {
       getFilterParams(appliedNgayNhan, "ngayNhanFrom", "ngayNhanTo")
     );
 
-    if (page === 1) dispatch(fetchDonHang(params));
-    else dispatch(fetchMoreDonHang(params));
+    return dispatch(page === 1 ? fetchDonHang(params) : fetchMoreDonHang(params));
   }, [
     dispatch,
     page,
@@ -259,7 +258,8 @@ const KeHoachGiaoHangTable = () => {
 
   useEffect(() => {
     if (!filterReadyRef.current) return;
-    loadData();
+    const request = loadData();
+    return () => request.abort();
   }, [loadData]);
 
   useEffect(() => {
@@ -319,6 +319,10 @@ const KeHoachGiaoHangTable = () => {
     setDraftNgayNhan(appliedNgayNhan);
     setDraftNhaKhoa(appliedNhaKhoa);
     setDraftTrangThai([...appliedTrangThai]);
+    if (!nhaKhoaLoaded.current) {
+      nhaKhoaLoaded.current = true;
+      dispatch(fetchNhaKhoa()).unwrap().catch(() => { nhaKhoaLoaded.current = false; });
+    }
     setShowFilter(true);
   };
 
@@ -511,7 +515,7 @@ const KeHoachGiaoHangTable = () => {
   const fetchAllFiltered = useCallback(async () => {
     setLoadingAll(true);
     try {
-      const params = { page: 1, limit: 5000, sortBy: "henGiao" };
+      const params = { page: 1, limit: 5000, sortBy: "henGiao", includeStats: false };
       if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       if (appliedNhaKhoa) params.nhaKhoa = appliedNhaKhoa._id;
       if (appliedTrangThai.length > 0)

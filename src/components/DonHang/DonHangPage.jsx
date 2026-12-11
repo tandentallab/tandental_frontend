@@ -294,7 +294,7 @@ const DonHangPage = () => {
   }, []);
 
   const loadData = useCallback(() => {
-    const params = { page, limit: ROWS_PER_PAGE, includeStats: false };
+    const params = { page, limit: ROWS_PER_PAGE, includeStats: false, view: "table" };
     if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (appliedNhaKhoa) params.nhaKhoa = appliedNhaKhoa._id;
     if (appliedBenhNhan) params.benhNhan = appliedBenhNhan._id;
@@ -312,11 +312,7 @@ const DonHangPage = () => {
       params,
       getFilterParams(appliedHenGiao, "henGiaoFrom", "henGiaoTo")
     );
-    if (page === 1) {
-      dispatch(fetchDonHang(params));
-    } else {
-      dispatch(fetchMoreDonHang(params));
-    }
+    return dispatch(page === 1 ? fetchDonHang(params) : fetchMoreDonHang(params));
   }, [
     dispatch,
     page,
@@ -364,7 +360,8 @@ const DonHangPage = () => {
   ]);
 
   useEffect(() => {
-    loadData();
+    const request = loadData();
+    return () => request.abort();
   }, [loadData]);
 
   useEffect(() => {
@@ -553,7 +550,7 @@ const DonHangPage = () => {
       const ngayHoanThanhRange = toISODateRange(exportNgayHoanThanh);
 
       // Fetch all matching data from server
-      const apiParams = { page: 1, limit: 5000 };
+      const apiParams = { page: 1, limit: 5000, includeStats: false };
       if (ngayNhanRange.fromISO) apiParams.ngayNhanFrom = ngayNhanRange.fromISO;
       if (ngayNhanRange.toISO) apiParams.ngayNhanTo = ngayNhanRange.toISO;
       if (yeuCauGiaoRange.fromISO)

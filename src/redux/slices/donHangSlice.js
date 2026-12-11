@@ -4,9 +4,9 @@ import { api } from "../../config/api"; // Đảm bảo đường dẫn này tr�
 /* ================= GET ALL (paginated) ================= */
 export const fetchDonHang = createAsyncThunk(
     "donHang/fetchAll",
-    async (params = {}, { rejectWithValue }) => {
+    async (params = {}, { rejectWithValue, signal }) => {
         try {
-            const res = await api.get("/donhang", { params });
+            const res = await api.get("/donhang", { params, signal });
             return res.data; // { success, data, total, totalPages, currentPage, stats }
         } catch (err) {
             return rejectWithValue(
@@ -19,9 +19,9 @@ export const fetchDonHang = createAsyncThunk(
 /* ================= GET MORE (append, dùng cho infinite scroll) ================= */
 export const fetchMoreDonHang = createAsyncThunk(
     "donHang/fetchMore",
-    async (params = {}, { rejectWithValue }) => {
+    async (params = {}, { rejectWithValue, signal }) => {
         try {
-            const res = await api.get("/donhang", { params });
+            const res = await api.get("/donhang", { params, signal });
             return res.data;
         } catch (err) {
             return rejectWithValue(
@@ -235,6 +235,8 @@ const donHangSlice = createSlice({
         keHoachGiaoHangPageFilter: initialKeHoachGiaoHangPageFilter,
         loading: false,
         loadingMore: false,
+        listRequestId: null,
+        moreRequestId: null,
         error: null,
         pagination: { total: 0, totalPages: 1, currentPage: 1 },
         stats: {},
@@ -275,11 +277,16 @@ const donHangSlice = createSlice({
     extraReducers: (builder) => {
         builder
             /* ===== FETCH (paginated) ===== */
-            .addCase(fetchDonHang.pending, (state) => {
+            .addCase(fetchDonHang.pending, (state, action) => {
+                state.listRequestId = action.meta.requestId;
+                state.moreRequestId = null;
+                state.loadingMore = false;
                 state.loading = true;
                 state.error = null;
             })
             .addCase(fetchDonHang.fulfilled, (state, action) => {
+                if (state.listRequestId !== action.meta.requestId) return;
+                state.listRequestId = null;
                 state.loading = false;
                 state.data = action.payload.data || [];
                 state.pagination = {
@@ -290,15 +297,20 @@ const donHangSlice = createSlice({
                 state.stats = action.payload.stats || {};
             })
             .addCase(fetchDonHang.rejected, (state, action) => {
+                if (state.listRequestId !== action.meta.requestId) return;
+                state.listRequestId = null;
                 state.loading = false;
-                state.error = action.payload;
+                if (!action.meta.aborted) state.error = action.payload;
             })
 
             /* ===== FETCH MORE (append) ===== */
-            .addCase(fetchMoreDonHang.pending, (state) => {
+            .addCase(fetchMoreDonHang.pending, (state, action) => {
+                state.moreRequestId = action.meta.requestId;
                 state.loadingMore = true;
             })
             .addCase(fetchMoreDonHang.fulfilled, (state, action) => {
+                if (state.moreRequestId !== action.meta.requestId) return;
+                state.moreRequestId = null;
                 state.loadingMore = false;
                 // Bỏ kết quả "tải thêm" đến muộn (filter đã đổi / trang không liền kề)
                 const reqPage = Number(action.meta.arg?.page) || 0;
@@ -314,7 +326,9 @@ const donHangSlice = createSlice({
                 };
                 state.stats = action.payload.stats || {};
             })
-            .addCase(fetchMoreDonHang.rejected, (state) => {
+            .addCase(fetchMoreDonHang.rejected, (state, action) => {
+                if (state.moreRequestId !== action.meta.requestId) return;
+                state.moreRequestId = null;
                 state.loadingMore = false;
             })
 

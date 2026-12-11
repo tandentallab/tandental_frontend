@@ -344,6 +344,7 @@ const DonHenLaiPage = () => {
   const [draftDate, setDraftDate] = useState(null);
   const [anchorDraftCal, setAnchorDraftCal] = useState(null);
   const [showFilter, setShowFilter] = useState(false);
+  const nhaKhoaLoaded = useRef(false);
   const [showNhaKhoaPicker, setShowNhaKhoaPicker] = useState(false);
   const [nhaKhoaSearch, setNhaKhoaSearch] = useState("");
   const filterRef = useRef(null);
@@ -357,10 +358,6 @@ const DonHenLaiPage = () => {
   const [loading, setLoading] = useState(false);
   const [selectedDonHang, setSelectedDonHang] = useState(null);
   const [colWidths, setColWidths] = useState(DEFAULT_COL_WIDTHS);
-
-  useEffect(() => {
-    dispatch(fetchNhaKhoa());
-  }, [dispatch]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchText), 500);
@@ -378,7 +375,7 @@ const DonHenLaiPage = () => {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal) => {
     setLoading(true);
     try {
       const params = {
@@ -388,18 +385,22 @@ const DonHenLaiPage = () => {
       if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       if (nhaKhoa) params.nhaKhoa = nhaKhoa._id;
       if (trangThai.length > 0) params.trangThai = trangThai.join(",");
-      const res = await api.get("/donhang/hen-lai", { params });
+      const res = await api.get("/donhang/hen-lai", { params, signal });
+      if (signal.aborted) return;
       setData(res.data?.data || { denNgay: [], tuNgay: [] });
     } catch (err) {
+      if (signal.aborted) return;
       console.error("Lỗi tải đơn hẹn lại:", err);
       setData({ denNgay: [], tuNgay: [] });
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [dateFilter, debouncedSearch, nhaKhoa, trangThai]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleResizeMouseDown = (e, colIndex) => {
@@ -456,6 +457,10 @@ const DonHenLaiPage = () => {
     setDraftTrangThai([...trangThai]);
     setDraftDate(dateFilter);
     setShowNhaKhoaPicker(false);
+    if (!nhaKhoaLoaded.current) {
+      nhaKhoaLoaded.current = true;
+      dispatch(fetchNhaKhoa()).unwrap().catch(() => { nhaKhoaLoaded.current = false; });
+    }
     setShowFilter(true);
   };
 

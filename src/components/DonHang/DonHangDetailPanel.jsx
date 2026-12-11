@@ -50,7 +50,8 @@ const DonHangDetailPanel = (props) => {
   const [selectedProductIndex, setSelectedProductIndex] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null); // { spIndex, thuTu, top, right }
   const [isOpen, setIsOpen] = useState(false);
-  const [fullDonHang, setFullDonHang] = useState(donHang);
+  const [loadedDonHang, setLoadedDonHang] = useState(null);
+  const fullDonHang = loadedDonHang?._id === donHang?._id ? loadedDonHang : donHang;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
@@ -62,15 +63,18 @@ const DonHangDetailPanel = (props) => {
     }
   }, [!!donHang]);
 
-  // Thêm useEffect để fetch dữ liệu chi tiết khi donHang._id thay đổi
   useEffect(() => {
-    if (donHang?._id) {
-      api.get(`/donhang/${donHang._id}`) // Gọi đúng API chi tiết (có populate)
-        .then((res) => {
-          setFullDonHang(res.data.data);
-        })
-        .catch((err) => console.error("Lỗi fetch full donHang:", err));
-    }
+    setLoadedDonHang(null);
+    if (!donHang?._id) return;
+    const controller = new AbortController();
+    api.get(`/donhang/${donHang._id}`, { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) setLoadedDonHang(res.data.data);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) console.error("Lỗi tải chi tiết đơn hàng:", err);
+      });
+    return () => controller.abort();
   }, [donHang?._id]);
 
   // Close dropdown on outside click or scroll
@@ -303,7 +307,8 @@ const DonHangDetailPanel = (props) => {
 
   const conLaiCongDoan = totalCongDoanCount - doneCongDoanCount;
 
-  const groupedNhatKy = (donHang?.nhatKyChinhSua || []).filter(e => e.hanhDong !== "Chỉnh sửa đơn hàng (không có thay đổi)").reduce((acc, entry) => {
+  const nhatKy = donHang?.nhatKyChinhSua ?? fullDonHang?.nhatKyChinhSua ?? [];
+  const groupedNhatKy = nhatKy.filter(e => e.hanhDong !== "Chỉnh sửa đơn hàng (không có thay đổi)").reduce((acc, entry) => {
     const d = new Date(entry.thoiGian);
     const dateKey = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
     if (!acc[dateKey]) acc[dateKey] = [];
