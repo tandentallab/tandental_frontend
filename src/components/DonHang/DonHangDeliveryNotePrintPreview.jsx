@@ -106,7 +106,7 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
     .join("\n");
 
   return (
-    <div className="min-h-screen bg-gray-200">
+    <div className={`bg-gray-200 ${inDialog ? "" : "min-h-screen"}`}>
       {!inDialog && (
         <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4">
           <span className="text-white font-medium text-base">Phiếu giao hàng</span>

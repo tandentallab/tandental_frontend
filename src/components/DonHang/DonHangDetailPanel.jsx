@@ -109,6 +109,19 @@ const DonHangDetailPanel = (props) => {
     setPrintDocument(null);
   };
 
+  useEffect(() => {
+    const frame = printFrameRef.current;
+    if (!printDocument || !frame) return;
+    const body = printDocument.body;
+    const resize = () => {
+      frame.style.height = `${Math.max(56, Math.ceil(body.getBoundingClientRect().height))}px`;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(body);
+    resize();
+    return () => observer.disconnect();
+  }, [printDocument]);
+
   const preparePrintFrame = (event) => {
     const frameDocument = event.currentTarget.contentDocument;
     if (!frameDocument?.body) return;
@@ -749,9 +762,16 @@ const DonHangDetailPanel = (props) => {
           open
           onClose={closePrintPreview}
           aria-labelledby="order-print-dialog-title"
-          maxWidth="md"
-          fullWidth
-          fullScreen={isVerySmall}
+          maxWidth={false}
+          slotProps={{
+            paper: {
+              sx: {
+                width: isDeliveryPreview ? "348px" : "calc(148mm + 3rem)",
+                maxWidth: "calc(100% - 24px)",
+                m: 1.5,
+              },
+            },
+          }}
         >
           <DialogTitle id="order-print-dialog-title"
             className="flex items-center justify-between gap-2 bg-[#00a8ff] text-white">
@@ -782,10 +802,10 @@ const DonHangDetailPanel = (props) => {
           <DialogContent sx={{ p: 0 }}>
             <iframe
               ref={printFrameRef}
-              srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body></body></html>'}
+              srcDoc={'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body style="margin:0"></body></html>'}
               onLoad={preparePrintFrame}
               title={printPreview.title}
-              className="block h-[75dvh] w-full border-0"
+              className="block h-14 max-h-[75dvh] w-full border-0"
             />
             {printDocument && ReactDOM.createPortal(
               printOrder && (!isDeliveryPreview || deliveryCompany) ? (
