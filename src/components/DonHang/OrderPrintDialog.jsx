@@ -5,26 +5,39 @@ import { Dialog, DialogContent, DialogTitle } from "@mui/material";
 export default function OrderPrintDialog({ title, delivery = false, onClose, children }) {
   const titleId = useId();
   const frameRef = useRef(null);
+  const contentRef = useRef(null);
   const [printDocument, setPrintDocument] = useState(null);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const frameWindow = printDocument?.defaultView;
-    if (!frame || !frameWindow) return;
-    const body = printDocument.body;
+    const content = contentRef.current;
+    if (!frame || !frameWindow || !content) return;
+
+    let pendingFrame;
     const resize = () => {
-      frame.style.height = `${Math.max(56, Math.ceil(body.getBoundingClientRect().height))}px`;
+      const height = Math.max(content.scrollHeight, Math.ceil(content.getBoundingClientRect().height));
+      frame.style.height = `${Math.max(56, height)}px`;
     };
+    const scheduleResize = () => {
+      window.cancelAnimationFrame(pendingFrame);
+      pendingFrame = window.requestAnimationFrame(resize);
+    };
+
     resize();
-    const observer = frameWindow.ResizeObserver ? new frameWindow.ResizeObserver(resize) : null;
-    observer?.observe(body);
-    const mutationObserver = new frameWindow.MutationObserver(resize);
-    mutationObserver.observe(body, { childList: true });
-    window.addEventListener("resize", resize);
+    const observer = frameWindow.ResizeObserver ? new frameWindow.ResizeObserver(scheduleResize) : null;
+    observer?.observe(content);
+    // The portal can replace its loading state after the dialog has already opened.
+    const mutationObserver = new frameWindow.MutationObserver(scheduleResize);
+    mutationObserver.observe(content, { childList: true, subtree: true, characterData: true });
+    printDocument.head.addEventListener("load", scheduleResize, true);
+    window.addEventListener("resize", scheduleResize);
     return () => {
+      window.cancelAnimationFrame(pendingFrame);
       observer?.disconnect();
       mutationObserver.disconnect();
-      window.removeEventListener("resize", resize);
+      printDocument.head.removeEventListener("load", scheduleResize, true);
+      window.removeEventListener("resize", scheduleResize);
     };
   }, [printDocument, children]);
 
@@ -73,7 +86,10 @@ export default function OrderPrintDialog({ title, delivery = false, onClose, chi
           title={title}
           className="block h-14 max-h-[75dvh] w-full border-0"
         />
-        {printDocument && createPortal(children, printDocument.body)}
+        {printDocument && createPortal(
+          <div ref={contentRef} style={{ display: "flow-root" }}>{children}</div>,
+          printDocument.body,
+        )}
       </DialogContent>
     </Dialog>
   );
