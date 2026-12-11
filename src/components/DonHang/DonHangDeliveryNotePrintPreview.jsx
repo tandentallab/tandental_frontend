@@ -121,35 +121,34 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
 
       <div className={`flex flex-col items-center print:items-start print:p-0 ${inDialog ? "" : "px-4 py-6"}`}>
         <div
-          className={`print-area w-full bg-white p-6 print:p-0 ${inDialog ? "" : "max-w-[300px] border border-gray-400 shadow-lg"}`}
-          style={{ fontFamily: "Cambria, Georgia, serif", fontSize: "13px" }}
+          className={`print-area delivery-sheet ${inDialog ? "" : "max-w-[300px] border border-gray-400 shadow-lg"}`}
         >
-          <div className="text-center">
-            <div className="font-bold text-base">{company?.Ten || ""}</div>
-            <div className="text-base">{company?.DienThoai ? `Điện thoại: ${company.DienThoai}` : ""}</div>
-            <div className="text-base font-bold mt-2">PHIẾU GIAO HÀNG</div>
-            <div className="border-b border-dashed border-gray-500 mt-2" />
+          <div className="delivery-heading">
+            <div className="delivery-emphasis">{company?.Ten || ""}</div>
+            <div>{company?.DienThoai ? `Điện thoại: ${company.DienThoai}` : ""}</div>
+            <div className="delivery-title delivery-emphasis">PHIẾU GIAO HÀNG</div>
+            <div className="delivery-rule delivery-rule-dashed" />
           </div>
 
-          <div className="mt-3 grid grid-cols-[78px_1fr] gap-y-1">
+          <div className="delivery-fields">
             <span>Nha khoa:</span>
-            <span className="font-bold">{nhaKhoaTen || "---"}</span>
+            <span className="delivery-emphasis">{nhaKhoaTen || "---"}</span>
             <span>Bác sĩ:</span>
-            <span className="font-bold">{bacSi || "---"}</span>
+            <span className="delivery-emphasis">{bacSi || "---"}</span>
             <span>Bệnh nhân:</span>
-            <span className="font-bold">{benhNhan || "---"}</span>
+            <span className="delivery-emphasis">{benhNhan || "---"}</span>
             <span>Sản phẩm:</span>
-            <span className="font-bold" style={{ whiteSpace: "pre-line" }}>{sanPhamText || "---"}</span>
+            <span className="delivery-emphasis" style={{ whiteSpace: "pre-line" }}>{sanPhamText || "---"}</span>
           </div>
 
-          <div className="border-b border-gray-300 mt-3" />
-          <div className="mt-2 text-left">
+          <div className="delivery-rule" />
+          <div className="delivery-note">
             <span>Ghi chú SX: </span>
-            <span className="font-bold">{donHang.ghiChuSanXuat || "---"}</span>
+            <span className="delivery-emphasis">{donHang.ghiChuSanXuat || "---"}</span>
           </div>
 
-          <div className="border-b border-gray-300 mt-3" />
-          <div className="text-center mt-2">Xin cảm ơn quý Nha khoa!</div>
+          <div className="delivery-rule" />
+          <div className="delivery-note delivery-thanks">Xin cảm ơn quý Nha khoa!</div>
         </div>
 
         {!inDialog && (
@@ -171,6 +170,26 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
       </div>
 
       <style>{`
+        .delivery-sheet {
+          box-sizing: border-box;
+          width: 100%;
+          padding: 24px;
+          background: white;
+          font: 13px/1.5 Cambria, Georgia, serif;
+        }
+        .delivery-heading { text-align: center; font-size: 16px; line-height: 24px; }
+        .delivery-emphasis { font-weight: 700; }
+        .delivery-title, .delivery-note { margin-top: 8px; }
+        .delivery-thanks { text-align: center; }
+        .delivery-rule { margin-top: 12px; border-bottom: 1px solid #d1d5db; }
+        .delivery-rule-dashed { margin-top: 8px; border-bottom: 1px dashed #6b7280; }
+        .delivery-fields {
+          display: grid;
+          grid-template-columns: 78px minmax(0, 1fr);
+          row-gap: 4px;
+          margin-top: 12px;
+        }
+
         @media print {
           html, body {
             background: white !important;
