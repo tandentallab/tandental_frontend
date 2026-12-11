@@ -325,17 +325,18 @@ const PhieuBaoHanhPage = () => {
               size="small"
               sx={{
                 minWidth: 1000,
+                tableLayout: "auto",
                 "& .MuiTableCell-root": { px: 1, py: 0.5, verticalAlign: "top", fontSize: "0.95rem" },
                 "& .MuiTableCell-head": { py: 0.75, fontWeight: 600, color: "#334155", whiteSpace: "nowrap", verticalAlign: "middle" },
+                "& .warranty-name": { width: "1%", whiteSpace: "nowrap" },
               }}
             >
               <TableHead className="bg-slate-50">
                 <TableRow>
                   <TableCell>Mã BH (Mã ĐH)</TableCell>
-                  <TableCell>Bệnh nhân</TableCell>
-                  <TableCell>Nha khoa</TableCell>
+                  <TableCell className="warranty-name">Bệnh nhân</TableCell>
+                  <TableCell className="warranty-name">Nha khoa</TableCell>
                   <TableCell>Sản phẩm & thời hạn bảo hành</TableCell>
-                  <TableCell>Ghi chú</TableCell>
                   <TableCell align="center" style={{ width: 130 }}>Hành động</TableCell>
                 </TableRow>
               </TableHead>
@@ -352,20 +353,15 @@ const PhieuBaoHanhPage = () => {
                           {phieu.donHang?.maDonHang || phieu.maBaoHanh || "---"}
                         </button>
                       </TableCell>
-                      <TableCell className="font-semibold text-slate-900">
+                      <TableCell className="warranty-name font-semibold text-slate-900">
                         {phieu.benhNhan?.hoVaTen || "---"}
                       </TableCell>
-                      <TableCell className="text-slate-600">
+                      <TableCell className="warranty-name text-slate-600">
                         {phieu.nhaKhoa?.hoVaTen || phieu.nhaKhoa?.tenGiaoDich || "---"}
                       </TableCell>
                       <TableCell style={{ minWidth: 380 }}>
                         <div className="max-h-32 overflow-y-auto divide-y divide-slate-100">
                           {phieu.danhSachBaoHanh?.map(renderItemBH)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-slate-500 max-w-[200px] truncate" title={phieu.ghiChu}>
-                          {phieu.ghiChu || "---"}
                         </div>
                       </TableCell>
                       <TableCell align="center" sx={{ py: "2px !important" }}>
@@ -375,7 +371,7 @@ const PhieuBaoHanhPage = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} align="center" className="text-slate-400 font-medium" sx={{ py: "32px !important" }}>
+                    <TableCell colSpan={5} align="center" className="text-slate-400 font-medium" sx={{ py: "32px !important" }}>
                       {loading ? "Đang tải dữ liệu..." : "Không tìm thấy dữ liệu phiếu bảo hành phù hợp"}
                     </TableCell>
                   </TableRow>
@@ -411,7 +407,7 @@ const PhieuBaoHanhPage = () => {
                 </div>
                 {renderHanhDong(phieu)}
               </div>
-              <div className="text-sm text-slate-600 leading-5">
+              <div className="overflow-x-auto whitespace-nowrap text-sm text-slate-600 leading-5">
                 <span className="font-semibold text-slate-900">{phieu.benhNhan?.hoVaTen || "---"}</span>
                 <span className="mx-1">·</span>
                 {phieu.nhaKhoa?.hoVaTen || phieu.nhaKhoa?.tenGiaoDich || "---"}
@@ -420,9 +416,6 @@ const PhieuBaoHanhPage = () => {
                 <div className="mt-1 pt-1 border-t border-slate-100 divide-y divide-slate-100">
                   {phieu.danhSachBaoHanh.map(renderItemBH)}
                 </div>
-              )}
-              {phieu.ghiChu && (
-                <div className="mt-1 text-sm text-slate-500 italic">Ghi chú: {phieu.ghiChu}</div>
               )}
             </Paper>
           ))
