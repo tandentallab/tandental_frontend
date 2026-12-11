@@ -182,13 +182,15 @@ const DonHangPrintPreview = () => {
         </div>
       )}
 
-      <button
-        onClick={() => window.print()}
-        className="absolute bottom-5 right-5 w-12 h-12 text-white bg-green-600 shadow rounded-full"
-        title="In"
-      >
-        <LocalPrintshopIcon />
-      </button>
+      {!inDialog && (
+        <button
+          onClick={() => window.print()}
+          className="absolute bottom-5 right-5 w-12 h-12 text-white bg-green-600 shadow rounded-full"
+          title="In"
+        >
+          <LocalPrintshopIcon />
+        </button>
+      )}
 
       {/* A5 preview wrapper */}
       <div className="flex justify-center py-6 px-4">

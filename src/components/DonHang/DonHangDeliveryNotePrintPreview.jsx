@@ -172,22 +172,22 @@ const DonHangDeliveryNotePrintPreview = () => {
           <div className="text-center mt-2">Xin cảm ơn quý Nha khoa!</div>
         </div>
 
-        <div className="mt-4 flex gap-2">
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition"
-          >
-            In trang này (Ctrl+P)
-          </button>
-          {!inDialog && (
+        {!inDialog && (
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition"
+            >
+              In trang này (Ctrl+P)
+            </button>
             <button
               onClick={() => navigate(-1)}
               className="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500 transition"
             >
               Quay lại
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <style>{`

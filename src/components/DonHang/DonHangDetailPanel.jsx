@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import {
   useMediaQuery,
@@ -54,6 +54,7 @@ const DonHangDetailPanel = (props) => {
   const fullDonHang = loadedDonHang?._id === donHang?._id ? loadedDonHang : donHang;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [printPreview, setPrintPreview] = useState(null);
+  const printFrameRef = useRef(null);
 
   useEffect(() => {
     if (donHang) {
@@ -662,7 +663,6 @@ const DonHangDetailPanel = (props) => {
         />
       )}
 
-      {/* Delete confirm dialog */}
       {printPreview && donHang && (
         <Dialog
           open
@@ -675,11 +675,32 @@ const DonHangDetailPanel = (props) => {
           <DialogTitle id="order-print-dialog-title"
             className="flex items-center justify-between gap-2 bg-[#00a8ff] text-white">
             {printPreview.title}
-            <button type="button" aria-label="Đóng phiếu" className="text-2xl leading-none"
-              onClick={() => setPrintPreview(null)}>&times;</button>
+            <div className="flex shrink-0 items-center gap-3">
+              <button
+                type="button"
+                className="rounded bg-white px-3 py-1 text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                onClick={() => {
+                  const frame = printFrameRef.current;
+                  if (frame?.contentDocument?.querySelector(".print-area")) {
+                    frame.contentWindow.print();
+                  }
+                }}
+              >
+                In phiếu
+              </button>
+              <button
+                type="button"
+                aria-label="Đóng phiếu"
+                className="text-2xl leading-none"
+                onClick={() => setPrintPreview(null)}
+              >
+                &times;
+              </button>
+            </div>
           </DialogTitle>
           <DialogContent sx={{ p: 0 }}>
             <iframe
+              ref={printFrameRef}
               src={`${printPreview.path}?dialog=1`}
               title={printPreview.title}
               className="block h-[75dvh] w-full border-0"
