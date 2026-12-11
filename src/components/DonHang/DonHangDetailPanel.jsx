@@ -393,7 +393,9 @@ const DonHangDetailPanel = (props) => {
 
   const conLaiCongDoan = totalCongDoanCount - doneCongDoanCount;
 
-  const nhatKy = donHang?.nhatKyChinhSua ?? fullDonHang?.nhatKyChinhSua ?? [];
+  const listJournal = donHang?.nhatKyChinhSua || [];
+  const detailJournal = fullDonHang?.nhatKyChinhSua || [];
+  const nhatKy = detailJournal.length >= listJournal.length ? detailJournal : listJournal;
   const groupedNhatKy = nhatKy.filter(e => e.hanhDong !== "Chỉnh sửa đơn hàng (không có thay đổi)").reduce((acc, entry) => {
     const d = new Date(entry.thoiGian);
     const dateKey = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
