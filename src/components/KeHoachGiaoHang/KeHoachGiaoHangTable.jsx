@@ -120,6 +120,36 @@ const getDateRange = (preset) => {
   }
 };
 
+const normalizeFilterText = (value = "") =>
+  String(value || "").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+
+function getDeliveryProductRows(order, dapMaiSu) {
+  const products = order.danhSachSanPham || [];
+  if (dapMaiSu) {
+    const status = normalizeFilterText(order.trangThai);
+    const activeTrial = status === "dang thu"
+      ? products.flatMap((sp) => sp.yeuCauThu || [])[order.buocThuHienTai ?? 0]
+      : null;
+    if (status === "thu suon" || normalizeFilterText(activeTrial?.congDoan) === "thu suon") return [];
+  }
+
+  if (products.length === 0) return [{ order, sp: null, spIdx: 0 }];
+  return products.map((sp, spIdx) => ({ order, sp, spIdx })).filter(({ sp }) =>
+    !dapMaiSu || !/\b(?:in mau ham 3d|cui gia|rang tam|suon)\b/.test(
+      normalizeFilterText(sp.sanPham?.tenSanPham || sp.sanPham?.ten)
+    )
+  );
+}
+
+function filterDeliveryOrders(orders, dapMaiSu) {
+  if (!dapMaiSu) return orders;
+  return orders.flatMap((order) => {
+    const rows = getDeliveryProductRows(order, true);
+    return rows.length ? [{ ...order, danhSachSanPham: rows.map(({ sp }) => sp).filter(Boolean) }] : [];
+  });
+}
+
 const DEFAULT_COL_WIDTHS = [100, 100, 100, 150, 80, 130, 200, 100, 150];
 
 const KeHoachGiaoHangTable = () => {
@@ -142,6 +172,9 @@ const KeHoachGiaoHangTable = () => {
     keHoachGiaoHangPageFilter?.appliedNgayNhan ?? EMPTY_DATE;
   const appliedNhaKhoa = keHoachGiaoHangPageFilter?.appliedNhaKhoa ?? null;
   const appliedTrangThai = keHoachGiaoHangPageFilter?.appliedTrangThai ?? [];
+
+  const appliedDapMaiSu = keHoachGiaoHangPageFilter?.appliedDapMaiSu ?? true;
+  const [draftDapMaiSu, setDraftDapMaiSu] = useState(appliedDapMaiSu);
 
   const [draftHenGiao, setDraftHenGiao] = useState(EMPTY_DATE);
   const [draftNgayNhan, setDraftNgayNhan] = useState(EMPTY_DATE);
@@ -166,8 +199,6 @@ const KeHoachGiaoHangTable = () => {
   const [printOrders, setPrintOrders] = useState(null);
   const [selectedDonHang, setSelectedDonHang] = useState(null);
   const sentinelRef = useRef(null);
-  // Đảm bảo không fetch dữ liệu trước khi filter mặc định được set
-  const filterReadyRef = useRef(false);
 
   const todayStart = useMemo(() => startOfDay(new Date()), []);
 
@@ -257,7 +288,6 @@ const KeHoachGiaoHangTable = () => {
   ]);
 
   useEffect(() => {
-    if (!filterReadyRef.current) return;
     const request = loadData();
     return () => request.abort();
   }, [loadData]);
@@ -319,6 +349,7 @@ const KeHoachGiaoHangTable = () => {
     setDraftNgayNhan(appliedNgayNhan);
     setDraftNhaKhoa(appliedNhaKhoa);
     setDraftTrangThai([...appliedTrangThai]);
+    setDraftDapMaiSu(appliedDapMaiSu);
     if (!nhaKhoaLoaded.current) {
       nhaKhoaLoaded.current = true;
       dispatch(fetchNhaKhoa()).unwrap().catch(() => { nhaKhoaLoaded.current = false; });
@@ -333,6 +364,7 @@ const KeHoachGiaoHangTable = () => {
         appliedNgayNhan: draftNgayNhan,
         appliedNhaKhoa: draftNhaKhoa,
         appliedTrangThai: draftTrangThai,
+        appliedDapMaiSu: draftDapMaiSu,
       })
     );
     setPage(1);
@@ -346,6 +378,7 @@ const KeHoachGiaoHangTable = () => {
     setDraftNgayNhan(EMPTY_DATE);
     setDraftNhaKhoa(null);
     setDraftTrangThai([]);
+    setDraftDapMaiSu(false);
   };
 
   const handleRefresh = () => {
@@ -369,7 +402,7 @@ const KeHoachGiaoHangTable = () => {
     appliedHenGiao?.preset ||
     appliedNgayNhan?.preset ||
     appliedNhaKhoa ||
-    appliedTrangThai.length > 0
+    appliedTrangThai.length > 0 || appliedDapMaiSu
   );
 
   const renderDateDropdown = (cf, scf, filterKey) => (
@@ -455,6 +488,7 @@ const KeHoachGiaoHangTable = () => {
                   filterKey === "ngayNhan" ? newNgay : draftNgayNhan,
                 appliedNhaKhoa: draftNhaKhoa,
                 appliedTrangThai: draftTrangThai,
+                appliedDapMaiSu: draftDapMaiSu,
               })
             );
             setPage(1);
@@ -504,13 +538,10 @@ const KeHoachGiaoHangTable = () => {
     [data]
   );
 
-  const expandedRows = useMemo(() => {
-    return filteredOrders.flatMap((order) => {
-      const dssp = order.danhSachSanPham || [];
-      if (dssp.length === 0) return [{ order, sp: null, spIdx: 0 }];
-      return dssp.map((sp, spIdx) => ({ order, sp, spIdx }));
-    });
-  }, [filteredOrders]);
+  const expandedRows = useMemo(
+    () => filteredOrders.flatMap((order) => getDeliveryProductRows(order, appliedDapMaiSu)),
+    [filteredOrders, appliedDapMaiSu]
+  );
 
   const fetchAllFiltered = useCallback(async () => {
     setLoadingAll(true);
@@ -546,7 +577,7 @@ const KeHoachGiaoHangTable = () => {
         }
         all.push(...pageResult.data);
       }
-      return all;
+      return filterDeliveryOrders(all, appliedDapMaiSu);
     } finally {
       setLoadingAll(false);
     }
@@ -556,6 +587,7 @@ const KeHoachGiaoHangTable = () => {
     appliedTrangThai,
     appliedHenGiao,
     appliedNgayNhan,
+    appliedDapMaiSu,
     getFilterParams,
   ]);
 
@@ -587,15 +619,6 @@ const KeHoachGiaoHangTable = () => {
     }
   };
 
-  useEffect(() => {
-    dispatch(
-      setKeHoachGiaoHangPageFilter({
-        appliedTrangThai: ["Chờ xử lý", "Đang sản xuất", "Đang thử"],
-      })
-    );
-    filterReadyRef.current = true;
-  }, []);
-
   // 🔥 ĐÃ BỎ ĐOẠN CHẶN "LOADING CẢ PAGE" Ở ĐÂY ĐỂ TRÁNH GIẬT/CHỚP GIAO DIỆN
 
   return (
@@ -622,6 +645,7 @@ const KeHoachGiaoHangTable = () => {
                       appliedHenGiao?.preset === "today"
                         ? []
                         : ["Chờ xử lý", "Đang sản xuất", "Đang thử"],
+                    appliedDapMaiSu: appliedHenGiao?.preset !== "today",
                   })
                 );
                 setPage(1);
@@ -919,6 +943,13 @@ const KeHoachGiaoHangTable = () => {
                     </div>
                   </div>
 
+                  <div className="border-b border-gray-100 px-3 py-2.5">
+                    <label className="flex items-center gap-2 text-base text-gray-700">
+                      <input type="checkbox" checked={draftDapMaiSu} onChange={(e) => setDraftDapMaiSu(e.target.checked)} />
+                      Đắp mài sứ
+                    </label>
+                  </div>
+
                   <div className="flex items-center justify-between px-4 py-3">
                     <button
                       onClick={handleResetDraft}
@@ -1003,6 +1034,16 @@ const KeHoachGiaoHangTable = () => {
                     }}
                     className="ml-0.5 hover:text-blue-900 flex items-center"
                   >
+                    <CloseIcon sx={{ fontSize: 12 }} />
+                  </button>
+                </span>
+              )}
+              {appliedDapMaiSu && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-base font-medium text-blue-700">
+                  Đắp mài sứ
+                  <button type="button" aria-label="Bỏ bộ lọc Đắp mài sứ"
+                    onClick={() => dispatch(setKeHoachGiaoHangPageFilter({ appliedDapMaiSu: false }))}
+                    className="ml-0.5 flex items-center hover:text-blue-900">
                     <CloseIcon sx={{ fontSize: 12 }} />
                   </button>
                 </span>
@@ -1336,7 +1377,7 @@ const KeHoachGiaoHangTable = () => {
           </h2>
           {(() => {
             // In 1 bảng duy nhất (đơn hẹn lại đã có tab "Đơn hẹn lại" riêng)
-            const allPrintOrders = printOrders ?? filteredOrders;
+            const allPrintOrders = printOrders ?? filterDeliveryOrders(filteredOrders, appliedDapMaiSu);
             const headers = ["Nhận lúc", "Số", "Khách hàng", "Bệnh nhân", "Răng", "Hẹn giao", "Ghi chú"];
 
             const renderTable = (orders) => {

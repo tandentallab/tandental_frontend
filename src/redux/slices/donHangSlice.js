@@ -212,14 +212,15 @@ const initialKeHoachGiaoHangPageFilter = {
     },
 
     appliedHenGiao: {
-        preset: null,
+        preset: "today",
         customFrom: "",
         customTo: "",
     },
 
     appliedNhaKhoa: null,
     appliedBenhNhan: null,
-    appliedTrangThai: [],
+    appliedTrangThai: ["Chờ xử lý", "Đang sản xuất", "Đang thử"],
+    appliedDapMaiSu: true,
 };
 
 
