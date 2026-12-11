@@ -8,85 +8,6 @@ import LocalPrintshopIcon from '@mui/icons-material/LocalPrintshop';
 import ArrowRightAltIcon from '@mui/icons-material/ArrowRightAlt';
 import { getTenSanPhamDong } from "../../data/sanPhamConfig";
 
-const PRODUCTION_STAGE_CONFIG = {
-  "Report Toàn Sứ": {
-    stages: ["Đai", "CAD/CAM", "Sườn", "Đắp", "Mài"],
-    percentages: [20, 30, 15, 15, 15],
-  },
-  "Report Hợp Kim": {
-    stages: ["Đai", "Sáp", "Sườn", "Đắp", "Mài"],
-    percentages: [20, 10, 20, 25, 25],
-  },
-};
-
-const getActualProductionHours = (startValue, endValue) => {
-  const start = new Date(startValue);
-  const end = new Date(endValue);
-  if (!startValue || !endValue || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return 0;
-
-  let totalMilliseconds = 0;
-  const currentDay = new Date(start);
-  currentDay.setHours(0, 0, 0, 0);
-  const lastDay = new Date(end);
-  lastDay.setHours(0, 0, 0, 0);
-
-  while (currentDay <= lastDay) {
-    const shiftStart = new Date(currentDay);
-    shiftStart.setHours(8, 0, 0, 0);
-    const shiftEnd = new Date(currentDay);
-    shiftEnd.setHours(20, 0, 0, 0);
-    const overlapStart = Math.max(start.getTime(), shiftStart.getTime());
-    const overlapEnd = Math.min(end.getTime(), shiftEnd.getTime());
-    if (overlapEnd > overlapStart) totalMilliseconds += overlapEnd - overlapStart;
-    currentDay.setDate(currentDay.getDate() + 1);
-  }
-
-  return totalMilliseconds / (60 * 60 * 1000);
-};
-
-const addProductionHours = (startValue, hours) => {
-  const result = new Date(startValue);
-  let remainingMilliseconds = hours * 60 * 60 * 1000;
-
-  while (remainingMilliseconds > 0) {
-    const shiftStart = new Date(result);
-    shiftStart.setHours(8, 0, 0, 0);
-    const shiftEnd = new Date(result);
-    shiftEnd.setHours(20, 0, 0, 0);
-
-    if (result < shiftStart) {
-      result.setHours(8, 0, 0, 0);
-    } else if (result >= shiftEnd) {
-      result.setDate(result.getDate() + 1);
-      result.setHours(8, 0, 0, 0);
-    } else {
-      const availableMilliseconds = shiftEnd.getTime() - result.getTime();
-      const elapsedMilliseconds = Math.min(remainingMilliseconds, availableMilliseconds);
-      result.setTime(result.getTime() + elapsedMilliseconds);
-      remainingMilliseconds -= elapsedMilliseconds;
-      if (remainingMilliseconds < 1) remainingMilliseconds = 0;
-    }
-  }
-
-  return result;
-};
-
-const getProductionStages = (donHang) => {
-  const hasToanSu = (donHang.danhSachSanPham || []).some(
-    (sp) => sp.sanPham?.nhomSanPham === "Report Toàn Sứ"
-  );
-  const group = hasToanSu ? "Report Toàn Sứ" : "Report Hợp Kim";
-  const config = PRODUCTION_STAGE_CONFIG[group];
-  if (!(donHang.danhSachSanPham || []).some((sp) => sp.sanPham?.nhomSanPham === group)) return [];
-
-  const totalHours = getActualProductionHours(donHang.ngayNhan, donHang.henGiao);
-  return config.stages.map((stage, index) => ({
-    stage,
-    percentage: config.percentages[index],
-    hours: totalHours * config.percentages[index] / 100,
-  }));
-};
-
 function AccessoryPrintTable({ title, items, nameField }) {
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", breakInside: "avoid" }}>
@@ -149,15 +70,6 @@ const DonHangPrintPreview = () => {
 export function DonHangPrintSheet({ donHang, inDialog }) {
   const navigate = useNavigate();
 
-  const formatDate = (date) => {
-    if (!date) return "";
-    return new Date(date).toLocaleDateString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-  };
-
   const formatDateTime = (date) => {
     if (!date) return "";
     const d = new Date(date);
@@ -176,25 +88,6 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
     donHang.nhaKhoa?.tenGiaoDich || donHang.nhaKhoa?.hoVaTen || "";
   const accessories = donHang.danhSachPhuKien || [];
   const implantAccessories = donHang.phuKienImplant?.items || [];
-  const productionStages = getProductionStages(donHang);
-  let stageStartTime = new Date(donHang.ngayNhan);
-  const orderDeadline = new Date(donHang.henGiao);
-  const productionSchedule = productionStages.map((productionStage, index) => {
-    const calculatedDeadline = addProductionHours(stageStartTime, productionStage.hours);
-    const deadline = index === productionStages.length - 1
-      ? new Date(Math.min(calculatedDeadline.getTime(), orderDeadline.getTime()))
-      : calculatedDeadline;
-    const schedule = {
-      ...productionStage,
-      startTime: stageStartTime,
-      deadline,
-    };
-    stageStartTime = deadline;
-    return {
-      ...schedule,
-    };
-  });
-
   return (
     <div className={`relative ${inDialog ? "bg-white" : "min-h-screen bg-gray-300"}`}>
       {/* Toolbar - chỉ hiện trên màn hình, ẩn khi in */}
@@ -277,18 +170,6 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
               </div>
             </div>
           </div>
-
-          {/* Mốc thời gian sản xuất */}
-          {productionStages.length > 0 && (
-            <div className="mb-3 flex justify-between border border-black border-r-0">
-              {productionSchedule.map(({ stage, deadline }) => (
-                <div key={stage} className="flex-1 border-r border-black">
-                  <div className="py-0.5 pl-1 border-b border-b-black">{stage}</div>
-                  <div className="py-0.5 pl-1 font-bold">{formatDateTime(deadline)}</div>
-                </div>
-              ))}
-            </div>
-          )}
 
           {/* Main product table */}
           <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "8px" }}>
