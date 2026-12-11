@@ -636,7 +636,7 @@ const KeHoachGiaoHangTable = () => {
         <div className="shrink-0 print:hidden">
           <div className="flex w-full mb-2 rounded-lg overflow-hidden shadow-md">
             <div
-              className={`flex-1 cursor-pointer bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white px-5 py-3 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedHenGiao?.preset === "today"
+              className={`flex-1 cursor-pointer bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white px-2 py-3 sm:px-5 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedHenGiao?.preset === "today"
                 ? "ring-2 ring-inset ring-white/50"
                 : ""
                 }`}
@@ -668,7 +668,7 @@ const KeHoachGiaoHangTable = () => {
             </div>
 
             <div
-              className={`flex-1 cursor-pointer bg-red-600 hover:bg-red-500 active:bg-red-700 text-white px-5 py-3 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedHenGiao?.preset === "overdue"
+              className={`flex-1 cursor-pointer bg-red-600 hover:bg-red-500 active:bg-red-700 text-white px-2 py-3 sm:px-5 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedHenGiao?.preset === "overdue"
                 ? "ring-2 ring-inset ring-white/50"
                 : ""
                 }`}
@@ -714,7 +714,7 @@ const KeHoachGiaoHangTable = () => {
             </div>
 
             <div
-              className={`flex-1 cursor-pointer bg-purple-700 hover:bg-purple-600 active:bg-purple-800 text-white px-5 py-3 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedTrangThai.length === 1 &&
+              className={`flex-1 cursor-pointer bg-purple-700 hover:bg-purple-600 active:bg-purple-800 text-white px-2 py-3 sm:px-5 flex items-center gap-3 transition-all duration-200 hover:shadow-inner hover:scale-[1.02] hover:z-10 relative ${appliedTrangThai.length === 1 &&
                 appliedTrangThai[0] === "Đang thử"
                 ? "ring-2 ring-inset ring-white/50"
                 : ""
@@ -741,6 +741,14 @@ const KeHoachGiaoHangTable = () => {
                 </div>
               </div>
             </div>
+            <button
+              type="button"
+              aria-pressed={appliedDapMaiSu}
+              onClick={() => dispatch(setKeHoachGiaoHangPageFilter({ appliedDapMaiSu: !appliedDapMaiSu }))}
+              className={`relative flex flex-1 items-center bg-teal-700 px-2 py-3 text-left text-base font-semibold text-white transition hover:bg-teal-600 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] active:bg-teal-800 sm:px-5 ${appliedDapMaiSu ? "ring-2 ring-inset ring-white/50" : ""}`}
+            >
+              Đắp mài sứ
+            </button>
           </div>
         </div>
 
@@ -946,14 +954,17 @@ const KeHoachGiaoHangTable = () => {
                           </button>
                         );
                       })}
+                      <button
+                        type="button"
+                        aria-pressed={draftDapMaiSu}
+                        onClick={() => setDraftDapMaiSu((active) => !active)}
+                        className={`rounded-full border px-2.5 py-1 text-base font-medium transition-all ${draftDapMaiSu
+                          ? "border-teal-600 bg-teal-600 text-white"
+                          : "border-teal-300 bg-white text-teal-700 hover:bg-teal-50"}`}
+                      >
+                        Đắp mài sứ
+                      </button>
                     </div>
-                  </div>
-
-                  <div className="border-b border-gray-100 px-3 py-2.5">
-                    <label className="flex items-center gap-2 text-base text-gray-700">
-                      <input type="checkbox" checked={draftDapMaiSu} onChange={(e) => setDraftDapMaiSu(e.target.checked)} />
-                      Đắp mài sứ
-                    </label>
                   </div>
 
                   <div className="flex items-center justify-between px-4 py-3">
