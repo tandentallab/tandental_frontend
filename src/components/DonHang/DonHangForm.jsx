@@ -71,14 +71,43 @@ const QuickAddField = ({ label, value, onChange, placeholder, type = "text" }) =
   </div>
 );
 
-const loadContactOptions = async (url, params, signal) => {
-  const { data } = await api.get(url, { params: { view: "order-lookup", ...params }, signal });
+const CONTACT_PAGE_SIZE = 40;
+
+const toContactOption = (item) => ({
+  ...item,
+  nameDisplay: item.tenGiaoDich || item.hoVaTen,
+});
+
+const loadContactOptions = async (url, params, signal, legacyLists) => {
+  const { nhaKhoa, q, offset } = params;
+  let legacyRows = legacyLists.get(url);
+  if (!legacyRows) {
+    let data;
+    try {
+      ({ data } = await api.get(url, { params: { view: "order-lookup", ...params }, signal }));
+    } catch (error) {
+      const status = error.response?.status;
+      if (signal.aborted || !(status === 400 || status === 404 || status >= 500)) throw error;
+      ({ data } = await api.get(url, { signal }));
+    }
+    if (Array.isArray(data?.data) && typeof data.hasMore === "boolean") {
+      return { rows: data.data.map(toContactOption), hasMore: data.hasMore };
+    }
+    legacyRows = Array.isArray(data) ? data : data?.data;
+    if (!Array.isArray(legacyRows)) throw new Error("Định dạng danh sách không hợp lệ.");
+    if (!signal.aborted) legacyLists.set(url, legacyRows);
+  }
+
+  const term = q.toLocaleLowerCase("vi");
+  const rows = legacyRows.filter((item) =>
+    (!nhaKhoa || String(item.nhaKhoa?._id || item.nhaKhoa) === nhaKhoa) &&
+    [item.tenGiaoDich, item.hoVaTen, item.soHoSo].some((value) =>
+      typeof value === "string" && value.toLocaleLowerCase("vi").includes(term)
+    )
+  );
   return {
-    rows: data.data.map((item) => ({
-      ...item,
-      nameDisplay: item.tenGiaoDich || item.hoVaTen,
-    })),
-    hasMore: data.hasMore,
+    rows: rows.slice(offset, offset + CONTACT_PAGE_SIZE).map(toContactOption),
+    hasMore: rows.length > offset + CONTACT_PAGE_SIZE,
   };
 };
 
@@ -486,13 +515,14 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
     return Array.from(map.values());
   };
 
+  const legacyContactLists = useRef(new Map());
   const lookupNhaKhoa = useCallback((q, offset, signal) =>
-    loadContactOptions("/nhakhoa", { q, offset }, signal), []);
+    loadContactOptions("/nhakhoa", { q, offset }, signal, legacyContactLists.current), []);
   const clinicId = formData.nhaKhoa;
   const lookupBacSi = useCallback((q, offset, signal) =>
-    loadContactOptions("/nguoilienhe", { nhaKhoa: clinicId, q, offset }, signal), [clinicId]);
+    loadContactOptions("/nguoilienhe", { nhaKhoa: clinicId, q, offset }, signal, legacyContactLists.current), [clinicId]);
   const lookupBenhNhan = useCallback((q, offset, signal) =>
-    loadContactOptions("/benhnhan", { nhaKhoa: clinicId, q, offset }, signal), [clinicId]);
+    loadContactOptions("/benhnhan", { nhaKhoa: clinicId, q, offset }, signal, legacyContactLists.current), [clinicId]);
 
   // Nha khoa chỉ được thêm mới bên CRM: gõ tên không có sẵn thì tìm bên CRM,
   // chọn thì lab tạo nha khoa từ thông tin CRM rồi gán vào đơn.
