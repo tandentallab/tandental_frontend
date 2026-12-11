@@ -11,6 +11,9 @@ import PhieuMuonModal from "./PhieuMuonModal";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LockIcon from "@mui/icons-material/Lock";
+import { api } from "../../../config/api";
+import { getTenSanPhamDong } from "../../../data/sanPhamConfig";
+import ViTriRangTheoHam from "../../DonHang/ViTriRangTheoHam";
 
 function formatNgay(dateStr) {
     if (!dateStr) return "—";
@@ -28,7 +31,7 @@ function InfoRow({ label, value }) {
     return (
         <div className="flex items-start gap-2 text-base">
             <span className="text-gray-500 w-28 shrink-0">{label}:</span>
-            <span>{value || "—"}</span>
+            <span className="min-w-0 break-words">{value === 0 ? 0 : value || "—"}</span>
         </div>
     );
 }
@@ -56,6 +59,9 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
 
     const [fullPhieu, setFullPhieu] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [linkedOrder, setLinkedOrder] = useState(null);
+    const orderId = phieu?.donHang ?? (fullPhieu?._id === phieu?._id ? fullPhieu?.donHang : null);
+    const visibleOrder = linkedOrder?._id === orderId ? linkedOrder : null;
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [updatingStep, setUpdatingStep] = useState(false);
@@ -80,6 +86,22 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
             .catch(() => setFullPhieu(phieu))
             .finally(() => setLoading(false));
     }, [phieu?._id, dispatch]);
+
+    useEffect(() => {
+        if (!orderId) return;
+        const controller = new AbortController();
+        setLinkedOrder(null);
+        api.get(`/donhang/${orderId}`, { params: { view: "print" }, signal: controller.signal })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) {
+                    setLinkedOrder(data?.data?._id === orderId ? data.data : { _id: orderId, unavailable: true });
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setLinkedOrder({ _id: orderId, unavailable: true });
+            });
+        return () => controller.abort();
+    }, [orderId]);
 
     function handleClose() {
         dispatch(clearSelected());
@@ -223,27 +245,54 @@ export default function PhieuMuonDetailModal({ phieu, onClose, onUpdated }) {
                             </div>
                         ) : fullPhieu ? (
                             <div className="p-4 flex flex-col gap-5">
-                                {/* Meta info */}
-                                <div className="flex flex-col gap-2 bg-gray-100 rounded-lg p-3">
-                                    <InfoRow label="Ngày tạo" value={formatNgay(fullPhieu.ngayTao)} />
-                                    {fullPhieu.ngayCapNhat && (
-                                        <InfoRow label="Cập nhật" value={formatNgay(fullPhieu.ngayCapNhat)} />
-                                    )}
-                                    <InfoRow label="Nhân viên" value={fullPhieu.nhanVien} />
-                                    <InfoRow label={isMuon ? "Mượn của" : "Cho mượn"} value={fullPhieu.doiTac?.ten} />
-                                    <InfoRow label="Số điện thoại" value={fullPhieu.doiTac?.soDienThoai} />
-                                    <InfoRow label="Địa chỉ" value={fullPhieu.doiTac?.diaChi} />
-                                    {fullPhieu.ghiChu && (
-                                        <InfoRow label="Ghi chú" value={fullPhieu.ghiChu} />
-                                    )}
-                                    {/* Trạng thái — gộp làm 1, cùng logic với bảng danh sách */}
-                                    {trangThai && (
-                                        <div className="flex items-center gap-2 text-base">
-                                            <span className="text-gray-500 w-28 shrink-0">Trạng thái:</span>
-                                            <span className={`text-base text-white font-medium px-2.5 py-0.5 ${trangThai.cls}`}>
-                                                {trangThai.text}
-                                            </span>
-                                        </div>
+                                <div className={orderId ? "grid gap-3 md:grid-cols-2" : ""}>
+                                    <div className="flex flex-col gap-2 bg-gray-100 rounded-lg p-3">
+                                        <InfoRow label="Ngày tạo" value={formatNgay(fullPhieu.ngayTao)} />
+                                        {fullPhieu.ngayCapNhat && (
+                                            <InfoRow label="Cập nhật" value={formatNgay(fullPhieu.ngayCapNhat)} />
+                                        )}
+                                        <InfoRow label="Nhân viên" value={fullPhieu.nhanVien} />
+                                        <InfoRow label={isMuon ? "Mượn của" : "Cho mượn"} value={fullPhieu.doiTac?.ten} />
+                                        <InfoRow label="Số điện thoại" value={fullPhieu.doiTac?.soDienThoai} />
+                                        <InfoRow label="Địa chỉ" value={fullPhieu.doiTac?.diaChi} />
+                                        {fullPhieu.ghiChu && (
+                                            <InfoRow label="Ghi chú" value={fullPhieu.ghiChu} />
+                                        )}
+                                        {/* Trạng thái — gộp làm 1, cùng logic với bảng danh sách */}
+                                        {trangThai && (
+                                            <div className="flex items-center gap-2 text-base">
+                                                <span className="text-gray-500 w-28 shrink-0">Trạng thái:</span>
+                                                <span className={`text-base text-white font-medium px-2.5 py-0.5 ${trangThai.cls}`}>
+                                                    {trangThai.text}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    {orderId && (
+                                        <section className="min-w-0 rounded-lg bg-gray-100 p-3">
+                                            <h3 className="mb-2 font-semibold text-gray-600">Thông tin đơn hàng</h3>
+                                            {!visibleOrder ? (
+                                                <p role="status" className="text-gray-500">Đang tải thông tin đơn hàng...</p>
+                                            ) : visibleOrder.unavailable ? (
+                                                <p className="text-gray-500">Không xem được thông tin đơn hàng.</p>
+                                            ) : (
+                                                <div className="flex flex-col gap-2">
+                                                    <InfoRow label="Nha khoa" value={visibleOrder.nhaKhoa?.tenGiaoDich || visibleOrder.nhaKhoa?.hoVaTen} />
+                                                    <InfoRow label="Bệnh nhân" value={visibleOrder.benhNhan?.hoVaTen} />
+                                                    {(visibleOrder.danhSachSanPham || []).map((product, index) => (
+                                                        <div key={product._id || index} className="flex flex-col gap-2 border-t border-gray-200 pt-2">
+                                                            <InfoRow label="Sản phẩm" value={getTenSanPhamDong(product)} />
+                                                            <InfoRow label="Vị trí răng" value={
+                                                                product.viTriText || product.viTri?.length || product.viTriRang?.length
+                                                                    ? <ViTriRangTheoHam viTri={product.viTri || product.viTriRang} viTriText={product.viTriText} />
+                                                                    : null
+                                                            } />
+                                                            <InfoRow label="Số lượng răng" value={product.soLuong} />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </section>
                                     )}
                                 </div>
 
