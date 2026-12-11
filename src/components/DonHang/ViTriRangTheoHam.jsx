@@ -3,13 +3,16 @@ const JAWS = [
   [38, 37, 36, 35, 34, 33, 32, 31, 41, 42, 43, 44, 45, 46, 47, 48],
 ];
 
+const PRINT_JAWS = [JAWS[0], [...JAWS[1]].reverse()];
+
 const formatBridge = (teeth) => `${teeth[0]}->${teeth.at(-1)}`;
 
-export default function ViTriRangTheoHam({ viTri, viTriText }) {
+export default function ViTriRangTheoHam({ viTri, viTriText, printOrder = false }) {
   if (viTriText) return viTriText;
   const groups = Array.isArray(viTri) ? viTri : [];
 
-  const lines = JAWS.map((teeth) => {
+  const jaws = printOrder ? PRINT_JAWS : JAWS;
+  const lines = jaws.map((teeth) => {
     const rank = new Map(teeth.map((tooth, index) => [tooth, index]));
     const positions = groups.flatMap(({ kieu, soRang }) => {
       const sorted = (soRang || []).map(Number)
@@ -29,11 +32,11 @@ export default function ViTriRangTheoHam({ viTri, viTriText }) {
   });
 
   return (
-    <span className="inline-block align-top">
+    <span style={{ display: "inline-block", verticalAlign: "top" }}>
       {lines.map((text, index) => text && (
-        <span key={JAWS[index][0]} className="block whitespace-nowrap">{text}</span>
+        <span key={jaws[index][0]} style={{ display: "block", whiteSpace: "nowrap" }}>{text}</span>
       ))}
-      {other.length > 0 && <span className="block">{other.join(", ")}</span>}
+      {other.length > 0 && <span style={{ display: "block" }}>{other.join(", ")}</span>}
     </span>
   );
 }

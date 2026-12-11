@@ -198,7 +198,7 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
                       {sp.soLuong || 1}
                     </td>
                     <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>
-                      <ViTriRangTheoHam viTri={sp.viTri} viTriText={sp.viTriText} />
+                      <ViTriRangTheoHam viTri={sp.viTri} viTriText={sp.viTriText} printOrder />
                     </td>
                     <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>
                       {sp.mau || ""}
