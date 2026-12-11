@@ -196,7 +196,7 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
   });
 
   return (
-    <div className={`bg-gray-300 relative ${inDialog ? "" : "min-h-screen"}`}>
+    <div className={`relative ${inDialog ? "bg-white" : "min-h-screen bg-gray-300"}`}>
       {/* Toolbar - chỉ hiện trên màn hình, ẩn khi in */}
       {!inDialog && (
         <div className="no-print h-10 bg-[#00a8ff] flex justify-between items-center px-4">
@@ -221,10 +221,10 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
       )}
 
       {/* A5 preview wrapper */}
-      <div className="flex justify-center py-6 px-4">
+      <div className={`flex justify-center ${inDialog ? "" : "px-4 py-6"}`}>
         <div
-          className="print-area bg-white shadow-xl"
-          style={{ width: "148mm", minHeight: inDialog ? undefined : "210mm", padding: "5mm", paddingTop: "20mm", fontFamily: "Segoe UI, serif", fontSize: "9pt", color: "#000", boxSizing: "border-box" }}
+          className={`print-area bg-white ${inDialog ? "min-w-0" : "shadow-xl"}`}
+          style={{ width: inDialog ? "100%" : "148mm", minHeight: inDialog ? undefined : "210mm", padding: "5mm", paddingTop: "20mm", fontFamily: "Segoe UI, serif", fontSize: "9pt", color: "#000", boxSizing: "border-box" }}
         >
 
           {/* Header: 3 cột */}

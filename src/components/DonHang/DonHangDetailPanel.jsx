@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import { DonHangPrintSheet } from "./DonHangPrintPreview";
 import { DonHangDeliveryNoteSheet } from "./DonHangDeliveryNotePrintPreview";
@@ -109,18 +109,26 @@ const DonHangDetailPanel = (props) => {
     setPrintDocument(null);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const frame = printFrameRef.current;
-    if (!printDocument || !frame) return;
-    const body = printDocument.body;
+    const frameWindow = printDocument?.defaultView;
+    const content = printDocument?.body.firstElementChild;
+    if (!frame || !frameWindow || !content) return;
+
     const resize = () => {
-      frame.style.height = `${Math.max(56, Math.ceil(body.getBoundingClientRect().height))}px`;
+      frame.style.height = `${Math.max(56, Math.ceil(content.getBoundingClientRect().height))}px`;
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(body);
+    // Measure after React commits the sheet, including when company data arrives last.
     resize();
-    return () => observer.disconnect();
-  }, [printDocument]);
+    const Observer = frameWindow.ResizeObserver;
+    const observer = Observer ? new Observer(resize) : null;
+    observer?.observe(content);
+    window.addEventListener("resize", resize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [printDocument, printOrder, deliveryCompany, companyError, previewError, detailErrorId]);
 
   const preparePrintFrame = (event) => {
     const frameDocument = event.currentTarget.contentDocument;
@@ -766,7 +774,7 @@ const DonHangDetailPanel = (props) => {
           slotProps={{
             paper: {
               sx: {
-                width: isDeliveryPreview ? "348px" : "calc(148mm + 3rem)",
+                width: isDeliveryPreview ? "348px" : "148mm",
                 maxWidth: "calc(100% - 24px)",
                 m: 1.5,
               },
