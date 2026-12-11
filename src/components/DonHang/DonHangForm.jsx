@@ -906,9 +906,10 @@ const DonHangForm = () => {
       return;
     }
     const changed = implantSelection.length !== reservedImplant.length ||
-      implantSelection.some((item) => !reservedImplant.some((saved) =>
-        saved.vatLieu === item.vatLieu && saved.soLuong === item.soLuong
-      ));
+      implantSelection.some((item, index) =>
+        reservedImplant[index]?.vatLieu !== item.vatLieu ||
+        reservedImplant[index]?.soLuong !== item.soLuong
+      );
     if (!isInvoiceTimeOnly && hasImplant && changed) {
       submitDonHang({
         ...extraData,
@@ -1704,12 +1705,12 @@ const DonHangForm = () => {
 
                 {/* Section 3: Notes + accessories */}
                 <div className="w-full border-t border-gray-200 shadow-sm">
-                  <div className="flex flex-col sm:flex-row">
+                  <div className="flex flex-col sm:flex-row sm:[container-type:inline-size]">
                     {/* Left: notes (flex-1) */}
                     <div className="flex-1 flex flex-col min-w-0">
                       <div className="flex flex-col sm:flex-row border-b border-gray-100">
                         {/* Chỉ định của bác sĩ */}
-                        <div className="flex-1 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1">
+                        <div className="flex-1 min-w-0 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1 sm:flex-none sm:w-[calc((100%_+_clamp(350px,30cqw,500px)_-_350px)/2)]">
                           <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Chỉ định của bác sĩ</label>
                           <textarea
                             name="chiDinhBacSi"
@@ -1721,7 +1722,7 @@ const DonHangForm = () => {
                           />
                         </div>
                         {/* Ghi chú */}
-                        <div className="flex-1 p-4 flex flex-col gap-1">
+                        <div className="flex-1 min-w-0 p-4 flex flex-col gap-1">
                           <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú</label>
                           <textarea
                             name="ghiChuChung"
@@ -1735,7 +1736,7 @@ const DonHangForm = () => {
                       </div>
                       <div className="flex flex-col sm:flex-row border-gray-100">
                         {/* Ghi chú tài chính */}
-                        <div className="flex-1 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1">
+                        <div className="flex-1 min-w-0 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1 sm:flex-none sm:w-[calc((100%_+_clamp(350px,30cqw,500px)_-_350px)/2)]">
                           <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú về tài chính</label>
                           <textarea
                             name="ghiChuTaiChinh"
@@ -1747,7 +1748,7 @@ const DonHangForm = () => {
                           />
                         </div>
                         {/* Ghi chú sản xuất */}
-                        <div className="flex-1 p-4 flex flex-col gap-1">
+                        <div className="flex-1 min-w-0 p-4 flex flex-col gap-1">
                           <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú sản xuất</label>
                           <textarea
                             name="ghiChuSanXuat"
@@ -1761,7 +1762,7 @@ const DonHangForm = () => {
                       </div>
                     </div>
                     {/* Right: phụ kiện */}
-                    <div className="sm:w-[350px] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0">
+                    <div className="sm:w-[clamp(350px,30cqw,500px)] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0">
                       <DanhSachPhuKien
                         phuKienDaChon={formData.danhSachPhuKien}
                         implantEnabled={hasImplant && !isViewOnly}
