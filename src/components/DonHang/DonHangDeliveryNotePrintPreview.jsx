@@ -106,7 +106,7 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
     .join("\n");
 
   return (
-    <div className={`bg-gray-200 ${inDialog ? "" : "min-h-screen"}`}>
+    <div className={inDialog ? "bg-white" : "min-h-screen bg-gray-200"}>
       {!inDialog && (
         <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4">
           <span className="text-white font-medium text-base">Phiếu giao hàng</span>
@@ -119,9 +119,9 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
         </div>
       )}
 
-      <div className="flex flex-col items-center print:items-start py-6 px-4 print:p-0">
+      <div className={`flex flex-col items-center print:items-start print:p-0 ${inDialog ? "" : "px-4 py-6"}`}>
         <div
-          className="print-area bg-white w-full max-w-[300px] shadow-lg border border-gray-400 p-6 print:p-0"
+          className={`print-area w-full bg-white p-6 print:p-0 ${inDialog ? "" : "max-w-[300px] border border-gray-400 shadow-lg"}`}
           style={{ fontFamily: "Cambria, Georgia, serif", fontSize: "13px" }}
         >
           <div className="text-center">
