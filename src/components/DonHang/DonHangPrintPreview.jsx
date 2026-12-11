@@ -88,7 +88,6 @@ const getProductionStages = (donHang) => {
 };
 
 const DonHangPrintPreview = () => {
-  const navigate = useNavigate();
   const { id } = useParams();
   const [params] = useSearchParams();
   const inDialog = params.get("dialog") === "1";
@@ -122,6 +121,12 @@ const DonHangPrintPreview = () => {
 
   if (loading) return <div className="p-4">Đang tải...</div>;
   if (!donHang) return <div className="p-4">Không tìm thấy đơn hàng</div>;
+
+  return <DonHangPrintSheet donHang={donHang} inDialog={inDialog} />;
+};
+
+export function DonHangPrintSheet({ donHang, inDialog }) {
+  const navigate = useNavigate();
 
   const formatDate = (date) => {
     if (!date) return "";
@@ -379,6 +384,6 @@ const DonHangPrintPreview = () => {
       `}</style>
     </div>
   );
-};
+}
 
 export default DonHangPrintPreview;

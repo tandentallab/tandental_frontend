@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
+import { DonHangPrintSheet } from "./DonHangPrintPreview";
 import {
   useMediaQuery,
   useTheme,
@@ -55,6 +56,26 @@ const DonHangDetailPanel = (props) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [printPreview, setPrintPreview] = useState(null);
   const printFrameRef = useRef(null);
+  const [printDocument, setPrintDocument] = useState(null);
+  const [detailErrorId, setDetailErrorId] = useState(null);
+  const [detailRetry, setDetailRetry] = useState(0);
+  const printOrder = loadedDonHang?._id === donHang?._id ? loadedDonHang : null;
+
+  const closePrintPreview = () => {
+    setPrintPreview(null);
+    setPrintDocument(null);
+  };
+
+  const preparePrintFrame = (event) => {
+    const frameDocument = event.currentTarget.contentDocument;
+    if (!frameDocument?.body) return;
+
+    // Use the existing styles in an independent document for A5 printing.
+    document.head.querySelectorAll('style, link[rel="stylesheet"]').forEach((stylesheet) => {
+      frameDocument.head.appendChild(stylesheet.cloneNode(true));
+    });
+    setPrintDocument(frameDocument);
+  };
 
   useEffect(() => {
     if (donHang) {
@@ -67,17 +88,27 @@ const DonHangDetailPanel = (props) => {
 
   useEffect(() => {
     setLoadedDonHang(null);
+    setDetailErrorId(null);
     if (!donHang?._id) return;
     const controller = new AbortController();
     api.get(`/donhang/${donHang._id}`, { signal: controller.signal })
       .then((res) => {
-        if (!controller.signal.aborted) setLoadedDonHang(res.data.data);
+        if (controller.signal.aborted) return;
+        const detail = res.data?.data || res.data;
+        if (detail?._id === donHang._id) {
+          setLoadedDonHang(detail);
+        } else {
+          setDetailErrorId(donHang._id);
+        }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) console.error("Lỗi tải chi tiết đơn hàng:", err);
+        if (!controller.signal.aborted) {
+          setDetailErrorId(donHang._id);
+          console.error("Lỗi tải chi tiết đơn hàng:", err);
+        }
       });
     return () => controller.abort();
-  }, [donHang?._id]);
+  }, [donHang?._id, detailRetry]);
 
   // Close dropdown on outside click or scroll
   useEffect(() => {
@@ -131,7 +162,8 @@ const DonHangDetailPanel = (props) => {
   const openPrintPreview = (type) => {
     const path = `/donhang/${donHang._id}/${type}`;
     if (props.printInDialog) {
-      setPrintPreview({ path, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
+      setPrintDocument(null);
+      setPrintPreview({ path, type, orderId: donHang._id, title: type === "print" ? "Phiếu chỉ định" : "Phiếu giao hàng" });
     } else {
       navigate(path);
     }
@@ -663,10 +695,10 @@ const DonHangDetailPanel = (props) => {
         />
       )}
 
-      {printPreview && donHang && (
+      {printPreview && printPreview.orderId === donHang?._id && (
         <Dialog
           open
-          onClose={() => setPrintPreview(null)}
+          onClose={closePrintPreview}
           aria-labelledby="order-print-dialog-title"
           maxWidth="md"
           fullWidth
@@ -692,7 +724,7 @@ const DonHangDetailPanel = (props) => {
                 type="button"
                 aria-label="Đóng phiếu"
                 className="text-2xl leading-none"
-                onClick={() => setPrintPreview(null)}
+                onClick={closePrintPreview}
               >
                 &times;
               </button>
@@ -701,10 +733,31 @@ const DonHangDetailPanel = (props) => {
           <DialogContent sx={{ p: 0 }}>
             <iframe
               ref={printFrameRef}
-              src={`${printPreview.path}?dialog=1`}
+              src={printPreview.type === "print" ? undefined : `${printPreview.path}?dialog=1`}
+              srcDoc={printPreview.type === "print" ? '<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body></body></html>' : undefined}
+              onLoad={printPreview.type === "print" ? preparePrintFrame : undefined}
               title={printPreview.title}
               className="block h-[75dvh] w-full border-0"
             />
+            {printPreview.type === "print" && printDocument && ReactDOM.createPortal(
+              printOrder ? (
+                <DonHangPrintSheet donHang={printOrder} inDialog />
+              ) : detailErrorId === donHang._id ? (
+                <div className="p-4" role="alert">
+                  Không thể tải chi tiết đơn hàng.
+                  <button
+                    type="button"
+                    className="ml-2 text-sky-700 underline"
+                    onClick={() => setDetailRetry((attempt) => attempt + 1)}
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : (
+                <div className="p-4" role="status">Đang tải...</div>
+              ),
+              printDocument.body,
+            )}
           </DialogContent>
         </Dialog>
       )}
