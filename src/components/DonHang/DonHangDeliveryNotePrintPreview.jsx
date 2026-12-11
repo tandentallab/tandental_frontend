@@ -175,7 +175,7 @@ export function DonHangDeliveryNoteSheet({ donHang, company, inDialog }) {
           width: 100%;
           padding: 24px;
           background: white;
-          font: 13px/1.5 Cambria, Georgia, serif;
+          font: 13px/1.5 "Roboto", Arial, sans-serif;
         }
         .delivery-heading { text-align: center; font-size: 16px; line-height: 24px; }
         .delivery-emphasis { font-weight: 700; }
