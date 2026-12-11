@@ -906,10 +906,9 @@ const DonHangForm = () => {
       return;
     }
     const changed = implantSelection.length !== reservedImplant.length ||
-      implantSelection.some((item, index) =>
-        reservedImplant[index]?.vatLieu !== item.vatLieu ||
-        reservedImplant[index]?.soLuong !== item.soLuong
-      );
+      implantSelection.some((item) => !reservedImplant.some((saved) =>
+        saved.vatLieu === item.vatLieu && saved.soLuong === item.soLuong
+      ));
     if (!isInvoiceTimeOnly && hasImplant && changed) {
       submitDonHang({
         ...extraData,
@@ -1765,6 +1764,7 @@ const DonHangForm = () => {
                     <div className="sm:w-[clamp(350px,30cqw,500px)] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0">
                       <DanhSachPhuKien
                         phuKienDaChon={formData.danhSachPhuKien}
+                        applyCatalogOrder={!isEditMode}
                         implantEnabled={hasImplant && !isViewOnly}
                         implant={implantSelection}
                         reservedImplant={reservedImplant}

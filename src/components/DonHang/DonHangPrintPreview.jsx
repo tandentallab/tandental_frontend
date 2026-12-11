@@ -87,6 +87,27 @@ const getProductionStages = (donHang) => {
   }));
 };
 
+function AccessoryPrintTable({ title, items, nameField }) {
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse", breakInside: "avoid" }}>
+      <thead>
+        <tr>
+          <th style={{ border: "1px solid #000", textAlign: "center", fontWeight: "normal" }}>{title}</th>
+          <th style={{ border: "1px solid #000", textAlign: "center", fontWeight: "normal" }}>S.L</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, index) => (
+          <tr key={index}>
+            <td style={{ border: "1px solid #000", padding: "0 6px", fontWeight: "bold" }}>{item[nameField]}</td>
+            <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>{item.soLuong}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 const DonHangPrintPreview = () => {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -98,7 +119,7 @@ const DonHangPrintPreview = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const res = await api.get(`/donhang/${id}`, { params: { view: "print" } });
+        const res = await api.get(`/donhang/${id}`, { params: { view: "print", includeImplant: true } });
         // Handle both response structures
         const donHangData = res.data?.data || res.data;
         if (donHangData) {
@@ -153,6 +174,8 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
   const benhNhan = donHang.benhNhan?.hoVaTen || "";
   const nhaKhoa =
     donHang.nhaKhoa?.tenGiaoDich || donHang.nhaKhoa?.hoVaTen || "";
+  const accessories = donHang.danhSachPhuKien || [];
+  const implantAccessories = donHang.phuKienImplant?.items || [];
   const productionStages = getProductionStages(donHang);
   let stageStartTime = new Date(donHang.ngayNhan);
   const orderDeadline = new Date(donHang.henGiao);
@@ -327,25 +350,14 @@ export function DonHangPrintSheet({ donHang, inDialog }) {
               )}
             </div>
 
-            {/* Phụ kiện (chỉ hiện nếu có) */}
-            {donHang.danhSachPhuKien && donHang.danhSachPhuKien.length > 0 && (
-              <div className="w-1/3">
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr>
-                      <th style={{ border: "1px solid #000", textAlign: "center", fontWeight: "normal" }}>Phụ kiện</th>
-                      <th style={{ border: "1px solid #000", textAlign: "center", fontWeight: "normal" }}>S.L</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {donHang.danhSachPhuKien.map((pk, index) => (
-                      <tr key={index}>
-                        <td style={{ border: "1px solid #000", padding: "0 6px", fontWeight: "bold" }}>{pk.tenPhuKien}</td>
-                        <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: "bold" }}>{pk.soLuong}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {(accessories.length > 0 || implantAccessories.length > 0) && (
+              <div className="w-1/3 space-y-2">
+                {accessories.length > 0 && (
+                  <AccessoryPrintTable title="Phụ kiện" items={accessories} nameField="tenPhuKien" />
+                )}
+                {implantAccessories.length > 0 && (
+                  <AccessoryPrintTable title="Phụ kiện implant" items={implantAccessories} nameField="tenVatLieu" />
+                )}
               </div>
             )}
           </div>

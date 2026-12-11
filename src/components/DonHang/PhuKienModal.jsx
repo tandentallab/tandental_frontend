@@ -6,7 +6,7 @@ import { api } from '../../config/api';
 const catalogUrl = '/donhang/phu-kien';
 const normalizeName = (name) => name.trim().normalize('NFC').toLocaleLowerCase('vi');
 
-const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant }) => {
+const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant, applyCatalogOrder }) => {
     const [implant, setImplant] = useState(initialImplant);
     const [lastAddedImplant, setLastAddedImplant] = useState(null);
     const implantShown = implantEnabled ? implant : reservedImplant;
@@ -52,6 +52,30 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
         }
     };
 
+    const moveCatalogItem = async (index, offset) => {
+        const previousIds = catalog.map(({ _id }) => _id);
+        const ids = [...previousIds];
+        const [id] = ids.splice(index, 1);
+        ids.splice(index + offset, 0, id);
+        setSaving(true);
+        setError('');
+        try {
+            const { data } = await api.patch(`${catalogUrl}/thu-tu`, { ids, previousIds });
+            setCatalog(data.data);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Không lưu được thứ tự phụ kiện.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const orderSelected = (items) => {
+        if (!applyCatalogOrder) return items;
+        const ranks = new Map(catalog.map(({ tenPhuKien }, index) => [normalizeName(tenPhuKien), index]));
+        const rank = ({ tenPhuKien }) => ranks.get(normalizeName(tenPhuKien)) ?? catalog.length;
+        return [...items].sort((a, b) => rank(a) - rank(b));
+    };
+
     const updateSelected = (index, updates) => {
         setSelectedList((items) => items.map((item, i) => i === index ? { ...item, ...updates } : item));
     };
@@ -95,6 +119,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                             )}
                             {filteredCatalog.map((item) => {
                                 const { _id, tenPhuKien } = item;
+                                const catalogIndex = managing ? catalog.indexOf(item) : -1;
                                 const selected = selectedList.some((entry) =>
                                     normalizeName(entry.tenPhuKien) === normalizeName(tenPhuKien)
                                 );
@@ -102,6 +127,14 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                     <div key={_id} className="flex items-center justify-between gap-2 border-b px-4 py-3">
                                         <span className="min-w-0 break-words font-medium text-gray-700">{tenPhuKien}</span>
                                         <div className="flex shrink-0 gap-2">
+                                            <button type="button" disabled={saving || loading || Boolean(searchTerm.trim()) || catalogIndex === 0}
+                                                aria-label={`Đưa ${tenPhuKien} lên trong danh mục`}
+                                                className="text-gray-600 disabled:opacity-30"
+                                                onClick={() => moveCatalogItem(catalogIndex, -1)}>↑</button>
+                                            <button type="button" disabled={saving || loading || Boolean(searchTerm.trim()) || catalogIndex === catalog.length - 1}
+                                                aria-label={`Đưa ${tenPhuKien} xuống trong danh mục`}
+                                                className="text-gray-600 disabled:opacity-30"
+                                                onClick={() => moveCatalogItem(catalogIndex, 1)}>↓</button>
                                             <button type="button" disabled={saving || loading} className="text-blue-600 hover:underline"
                                                 aria-label={`Sửa ${tenPhuKien}`} onClick={() => setEditing(item)}>Sửa</button>
                                             <button type="button" disabled={saving || loading} className="text-red-600 hover:underline"
@@ -114,9 +147,9 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                     </div>
                                 ) : (
                                     <button key={_id} type="button" disabled={selected} aria-label={`Chọn ${tenPhuKien}`}
-                                        onClick={() => setSelectedList((items) => [
+                                        onClick={() => setSelectedList((items) => orderSelected([
                                             ...items, { tenPhuKien, soLuong: 1, soHuu: 'Nha khoa' },
-                                        ])}
+                                        ]))}
                                         className="flex w-full justify-between items-center gap-2 px-4 py-3 border-b text-left hover:bg-gray-100 disabled:cursor-default">
                                         <span className="min-w-0 break-words text-base font-medium text-gray-700">{tenPhuKien}</span>
                                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
@@ -266,7 +299,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                     <button type="button" disabled={invalidQuantity || saving}
                         onClick={() => {
                             onSave(
-                                selectedList.map((item) => ({ ...item, soLuong: Number(item.soLuong) })),
+                                orderSelected(selectedList).map((item) => ({ ...item, soLuong: Number(item.soLuong) })),
                                 implantEnabled ? implant.map((item) => ({ ...item, soLuong: Number(item.soLuong) })) : initialImplant
                             );
                             onClose();

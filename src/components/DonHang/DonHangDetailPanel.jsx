@@ -92,7 +92,7 @@ const DonHangDetailPanel = (props) => {
     const controller = new AbortController();
     setPreviewError(false);
     api.get(`/donhang/${printOrderId}`, {
-      params: { view: "print" },
+      params: { view: "print", includeImplant: !isDeliveryPreview },
       signal: controller.signal,
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
@@ -102,7 +102,7 @@ const DonHangDetailPanel = (props) => {
       if (!controller.signal.aborted) setPreviewError(true);
     });
     return () => controller.abort();
-  }, [printOrderId, hasFullPrintOrder, detailRetry]);
+  }, [printOrderId, hasFullPrintOrder, detailRetry, isDeliveryPreview]);
 
   const closePrintPreview = () => {
     setPrintPreview(null);
