@@ -122,6 +122,7 @@ const SearchInput = ({
   lookup,
   onPickLocal,
   lookupEnabled = true,
+  searchLoadedOptions = false,
   // Tìm thêm ở nguồn ngoài (vd CRM) khi danh sách có sẵn không khớp:
   // remoteSearch(term) -> Promise<[{ key, label, sub }]>, onPickRemote(item) -> Promise
   remoteSearch,
@@ -135,11 +136,29 @@ const SearchInput = ({
   const [pickingRemote, setPickingRemote] = useState(null);
   const wrapperRef = useRef(null);
   const [matches, setMatches] = useState(null);
+  const [initialOptions, setInitialOptions] = useState(null);
+  const [initialError, setInitialError] = useState(false);
   const [lookupError, setLookupError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
   const term = value ? "" : searchTerm.trim();
-  const shouldLoadOptions = Boolean(lookup && lookupEnabled && (isOpen || !term));
+  const canSearchLocally = searchLoadedOptions && initialOptions && !initialOptions.hasMore;
+  const shouldLoadOptions = Boolean(lookup && lookupEnabled && (isOpen || !term) &&
+    (!searchLoadedOptions || offset > 0 || (term && (initialOptions?.hasMore || initialError))));
+
+  useEffect(() => {
+    if (!searchLoadedOptions || !lookupEnabled) return;
+    const controller = new AbortController();
+    setInitialError(false);
+    lookup("", 0, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setInitialOptions({ ...result, term: "", offset: 0 });
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setInitialError(true);
+    });
+    return () => controller.abort();
+  }, [lookup, lookupEnabled, searchLoadedOptions, retry]);
 
   useEffect(() => {
     if (!shouldLoadOptions) return;
@@ -152,7 +171,7 @@ const SearchInput = ({
         setMatches((previous) => ({
           term,
           offset,
-          rows: offset && previous?.term === term ? [...previous.rows, ...result.rows] : result.rows,
+          rows: offset ? [...(previous?.term === term ? previous.rows : initialOptions?.rows || []), ...result.rows] : result.rows,
           hasMore: result.hasMore,
         }));
       } catch {
@@ -163,10 +182,17 @@ const SearchInput = ({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [lookup, shouldLoadOptions, term, offset, retry]);
+  }, [lookup, shouldLoadOptions, term, offset, retry, initialOptions]);
 
-  const currentMatches = matches?.term === term ? matches : null;
-  const loading = Boolean(lookup && lookupEnabled && !lookupError && !currentMatches);
+  const currentMatches = canSearchLocally
+    ? {
+        ...initialOptions,
+        rows: [...new Map([...initialOptions.rows, ...options].map((item) => [item._id, item])).values()]
+          .filter((item) => (item.nameDisplay || "").toLocaleLowerCase("vi").includes(term.toLocaleLowerCase("vi"))),
+      }
+    : matches?.term === term ? matches : (!term ? initialOptions : null);
+  const hasLookupError = lookupError || (searchLoadedOptions && !term && initialError && !currentMatches);
+  const loading = Boolean(lookup && lookupEnabled && !hasLookupError && !currentMatches);
 
   useEffect(() => {
     if (value && options.length > 0) {
@@ -284,7 +310,7 @@ const SearchInput = ({
               <div className="px-3 py-2 text-base text-gray-500 italic">
                 Đang tải...
               </div>
-            ) : lookupError ? (
+            ) : hasLookupError ? (
               <button type="button" className="px-3 py-2 text-sm text-blue-600" onClick={() => setRetry((attempt) => attempt + 1)}>
                 Không tải được danh sách. Thử lại
               </button>
@@ -340,7 +366,7 @@ const SearchInput = ({
                 ))}
               </>
             )}
-            {lookup && currentMatches?.hasMore && !lookupError && (
+            {lookup && currentMatches?.hasMore && !hasLookupError && (
               <button type="button" disabled={currentMatches.offset !== offset}
                 className="w-full border-t px-3 py-2 text-sm text-blue-600 disabled:opacity-50"
                 onClick={() => setOffset(currentMatches.rows.length)}>
@@ -1145,6 +1171,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                       showAddNew={true}
                       onAddNew={(term) => setQuickAddBacSi(s => ({ ...s, open: true, form: { ...s.form, hoVaTen: term || "" } }))}
                       lookup={lookupBacSi}
+                      searchLoadedOptions
                       lookupEnabled={active && Boolean(clinicId)}
                       onPickLocal={(item) => setAllBacSi((prev) => mergeById(prev, [item]))}
                     />
