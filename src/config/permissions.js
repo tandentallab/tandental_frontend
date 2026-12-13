@@ -48,6 +48,7 @@ export const hasRouteAccess = (user, path) => {
   if (normalizedPath.startsWith("/ho-so")) return true;
 
   const appRole = resolveAppRoleFromUser(user);
+  if (appRole === APP_ROLES.ADMIN && normalizedPath === "/quan-ly-sale") return true;
   const permissions = user?.quyenSuDung?.permissions;
 
   // Fallback cho admin cũ chưa có permissions để tránh bị khóa

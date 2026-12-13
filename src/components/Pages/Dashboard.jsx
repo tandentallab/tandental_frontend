@@ -32,6 +32,7 @@ import HoaDonDetail from "../HoaDon/HoaDonDetail";
 import KeHoachGiaoHangTable from "../KeHoachGiaoHang/KeHoachGiaoHangTable";
 import DonHenLaiPage from "../DonHenLai/DonHenLaiPage";
 import HoaDonPrintPreview from "../HoaDon/HoaDonPrintPreview";
+import SaleRevenuePage from "../SaleRevenue/SaleRevenuePage";
 import BaoCaoDoanhThuPage from "../BaoCao/BaoCaoDoanhThuPage";
 import BaoCaoKhachHangPage from "../BaoCao/BaoCaoKhachHangPage";
 import DoanhSoKhachHangPage from "../BaoCao/DoanhSoKhachHangPage";
@@ -257,6 +258,7 @@ const Dashboard = () => {
             path="/doanh-thu"
             element={renderProtected("/doanh-thu", <BaoCaoDoanhThuPage />)}
           />
+          <Route path="/quan-ly-sale" element={renderProtected("/quan-ly-sale", <SaleRevenuePage />)} />
           <Route
             path="/bao-cao/khach-hang"
             element={renderProtected("/bao-cao", <BaoCaoKhachHangPage />)}

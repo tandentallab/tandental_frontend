@@ -66,6 +66,7 @@ export const CUSTOMER_MENU = [
 ];
 
 export const OTHER_MENU = [
+  { name: "Quản lý Sale", router: "/quan-ly-sale", icon: <People /> },
   { name: "Báo Cáo", router: "/bao-cao", icon: <BarChart /> },
   {
     name: "Báo cáo doanh thu",
