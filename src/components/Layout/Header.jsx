@@ -24,7 +24,6 @@ import { getAuthSelector } from "../../redux/selector";
 import { useNavigate } from "react-router-dom";
 import { api, API_URL } from "../../config/api";
 import AddIcon from "@mui/icons-material/Add";
-import CheckIcon from "@mui/icons-material/Check";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import { hasRouteAccess } from "../../config/permissions";
@@ -621,19 +620,6 @@ const Header = ({ company, onToggleSidebar }) => {
                             </span>
                           </h2>
                           <div className="flex flex-wrap items-center gap-1 text-blue-700">
-                            <button
-                              type="button"
-                              disabled={!activeTodoList.length || completingTodos}
-                              onClick={() => {
-                                if (window.confirm(`Đánh dấu đã xong tất cả ${activeTodoList.length} ghi chú?`)) {
-                                  completeTodos(activeTodoList.map((todo) => todo._id));
-                                }
-                              }}
-                              className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-blue-50 disabled:opacity-50"
-                            >
-                              <CheckIcon fontSize="small" />
-                              Đánh dấu đã xong tất cả
-                            </button>
                             <IconButton
                               aria-label="Lọc ghi chú"
                               aria-expanded={showTodoFilter}
@@ -643,14 +629,6 @@ const Header = ({ company, onToggleSidebar }) => {
                             >
                               <FilterListIcon fontSize="small" />
                             </IconButton>
-                            <button
-                              type="button"
-                              onClick={openAddNote}
-                              className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-blue-50"
-                            >
-                              <AddIcon fontSize="small" />
-                              Thêm nhanh
-                            </button>
                           </div>
                         </div>
 

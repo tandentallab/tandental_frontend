@@ -51,6 +51,8 @@ test("filters notes and completes selected items while leaving failed items avai
   expect(api.patch).toHaveBeenCalledTimes(2);
   expect(notes[2].trangThai).toBe("Chưa hoàn thành");
 
-  fireEvent.click(popover.getByRole("button", { name: "Thêm nhanh" }));
+  expect(popover.queryByRole("button", { name: "Thêm nhanh" })).not.toBeInTheDocument();
+  expect(popover.queryByRole("button", { name: "Đánh dấu đã xong tất cả" })).not.toBeInTheDocument();
+  fireEvent.click(popover.getByRole("button", { name: "Thêm ghi chú" }));
   expect(screen.getByRole("dialog")).toHaveTextContent("Tạo ghi chú");
 });
