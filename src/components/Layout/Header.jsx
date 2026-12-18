@@ -23,10 +23,21 @@ import { useSelector } from "react-redux";
 import { getAuthSelector } from "../../redux/selector";
 import { useNavigate } from "react-router-dom";
 import { api, API_URL } from "../../config/api";
+import AddIcon from "@mui/icons-material/Add";
+import CheckIcon from "@mui/icons-material/Check";
+import FilterListIcon from "@mui/icons-material/FilterList";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import { hasRouteAccess } from "../../config/permissions";
 import { toast } from "sonner";
 import GhiChuAddModal from "../GhiChu/GhiChuAddModal";
+
+const noteCategories = [
+  { label: "Lấy hàng", pattern: /lấy hàng/iu, color: "bg-blue-50 text-blue-900" },
+  { label: "Gửi hàng", pattern: /gửi hàng/iu, color: "bg-slate-100 text-slate-800" },
+  { label: "Giao nhận", pattern: /giao hàng|giao lại|nhận hàng/iu, color: "bg-amber-100 text-amber-900" },
+  { label: "Công nợ", pattern: /công nợ|thu tiền|phiếu thu/iu, color: "bg-red-50 text-red-800" },
+  { label: "Mượn đồ", pattern: /mượn/iu, color: "bg-indigo-50 text-indigo-900" },
+];
 
 const Header = ({ company, onToggleSidebar }) => {
   const { isAuthenticated, user } = useSelector(getAuthSelector);
@@ -56,6 +67,10 @@ const Header = ({ company, onToggleSidebar }) => {
 
   const [openTodoPopover, setOpenTodoPopover] = useState(false);
   const [todoList, setTodoList] = useState([]);
+  const [selectedTodoIds, setSelectedTodoIds] = useState([]);
+  const [showTodoFilter, setShowTodoFilter] = useState(false);
+  const [todoCategory, setTodoCategory] = useState("");
+  const [completingTodos, setCompletingTodos] = useState(false);
   const [openGhiChuAddModal, setOpenGhiChuAddModal] = useState(false);
 
   const searchContainerRef = useRef(null);
@@ -216,6 +231,18 @@ const Header = ({ company, onToggleSidebar }) => {
     return todoList.filter((todo) => todo.trangThai === "Chưa hoàn thành");
   }, [todoList]);
 
+  const visibleTodos = activeTodoList
+    .map((todo) => ({
+      todo,
+      category: noteCategories.find(({ pattern }) => pattern.test(todo.noiDung)),
+    }))
+    .filter(({ category }) =>
+      !todoCategory || (category?.label ?? "Khác") === todoCategory
+    );
+  const selectedVisibleIds = visibleTodos
+    .map(({ todo }) => todo._id)
+    .filter((id) => selectedTodoIds.includes(id));
+
   useEffect(() => {
     const handleRefresh = () => {
       if (isAuthenticated && hasRouteAccess(user, "/ghi-chu")) {
@@ -228,22 +255,61 @@ const Header = ({ company, onToggleSidebar }) => {
     };
   }, [isAuthenticated, user]);
 
-  const handleToggleTodoPopover = () => {
-    if (!openTodoPopover) {
-      fetchTodos();
-    }
-    setOpenTodoPopover(!openTodoPopover);
+  const closeTodoPopover = () => {
+    setOpenTodoPopover(false);
+    setSelectedTodoIds([]);
+    setShowTodoFilter(false);
+    setTodoCategory("");
   };
 
-  const handleToggleCheckTodo = async (id) => {
+  const handleToggleTodoPopover = () => {
+    if (openTodoPopover) {
+      closeTodoPopover();
+    } else {
+      fetchTodos();
+      setOpenTodoPopover(true);
+    }
+  };
+
+  const openAddNote = () => {
+    closeTodoPopover();
+    setOpenGhiChuAddModal(true);
+  };
+
+  const completeTodos = async (ids) => {
+    if (completingTodos || !ids.length) return;
+
+    setCompletingTodos(true);
+    const completed = new Set();
     try {
-      const res = await api.patch(`/ghi-chu/${id}/trang-thai`, { trangThai: "Đã hoàn thành" });
-      if (res.data?.success) {
-        toast.success("Đã hoàn thành ghi chú!");
+      for (let offset = 0; offset < ids.length; offset += 5) {
+        const results = await Promise.allSettled(
+          ids.slice(offset, offset + 5).map(async (id) => {
+            const res = await api.patch(`/ghi-chu/${id}/trang-thai`, {
+              trangThai: "Đã hoàn thành",
+            });
+            if (res.data?.success) completed.add(id);
+          })
+        );
+        if (results.some((result) => result.status === "rejected" && result.reason?.response?.status === 401)) {
+          break;
+        }
+      }
+      if (completed.size) {
+        setTodoList((current) =>
+          current.map((todo) => completed.has(todo._id)
+            ? { ...todo, trangThai: "Đã hoàn thành" }
+            : todo)
+        );
+        setSelectedTodoIds((current) => current.filter((id) => !completed.has(id)));
+        toast.success(`Đã hoàn thành ${completed.size} ghi chú.`);
         window.dispatchEvent(new CustomEvent("refresh-ghi-chu"));
       }
-    } catch (error) {
-      toast.error("Lỗi khi hoàn thành ghi chú: " + error.message);
+      if (completed.size < ids.length) {
+        toast.error(`Chưa cập nhật được ${ids.length - completed.size} ghi chú.`);
+      }
+    } finally {
+      setCompletingTodos(false);
     }
   };
 
@@ -510,12 +576,14 @@ const Header = ({ company, onToggleSidebar }) => {
                   <div className="relative">
                     <button
                       onClick={handleToggleTodoPopover}
-                      title="Lưu ý cần xử lý"
+                      title="Ghi chú cần xử lý"
+                      aria-expanded={openTodoPopover}
+                      aria-controls={openTodoPopover ? "header-notes" : undefined}
                       className="flex items-center justify-center w-10 h-10 bg-white text-blue-600 rounded-lg border border-gray-200 hover:bg-gray-50 transition shadow-sm relative shrink-0"
                     >
                       <NoteAddIcon className="!w-6 !h-6" />
                       {activeTodoList.length > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 text-[10px] flex items-center justify-center font-bold animate-pulse shadow-sm">
+                        <span className="absolute -top-1.5 -right-1.5 bg-white text-blue-700 ring-1 ring-blue-100 rounded-full min-w-5 h-5 px-1 text-[10px] flex items-center justify-center font-bold shadow-sm">
                           {activeTodoList.length}
                         </span>
                       )}
@@ -525,109 +593,180 @@ const Header = ({ company, onToggleSidebar }) => {
                     {openTodoPopover && (
                       <div
                         className="fixed inset-0 z-[1190]"
-                        onClick={() => setOpenTodoPopover(false)}
+                        onClick={closeTodoPopover}
                       />
                     )}
 
-                    {/* Todo Popover */}
                     {openTodoPopover && (
                       <Paper
-                        className="fixed sm:absolute top-[60px] sm:top-[45px] left-4 sm:left-auto right-4 sm:right-0 w-[calc(100vw-32px)] sm:w-[580px] max-w-md sm:max-w-none bg-white rounded-2xl shadow-2xl border border-gray-100 z-[1200] flex flex-col overflow-hidden text-gray-800"
-                        style={{
-                          maxHeight: "650px",
+                        id="header-notes"
+                        component="section"
+                        aria-labelledby="header-notes-title"
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") closeTodoPopover();
                         }}
+                        className="fixed md:absolute top-[60px] md:top-[48px] left-4 md:left-auto right-4 md:right-0 w-[calc(100vw-32px)] md:w-[680px] z-[1200] flex flex-col overflow-hidden text-slate-900"
+                        sx={{
+                          maxHeight: "min(650px, calc(100dvh - 84px))",
+                          borderRadius: 2,
+                          border: "1px solid #e2e8f0",
+                        }}
+                        elevation={8}
                       >
-                        {/* Header */}
-                        <div className="bg-blue-50 px-4 py-3 border-b border-gray-100 flex items-center justify-between shrink-0">
-                          <span className="font-bold text-blue-900 text-base">
-                            Ghi chú cần xử lý ({activeTodoList.length})
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-3 shrink-0">
+                          <h2 id="header-notes-title" className="flex items-center gap-2 text-base font-semibold">
+                            Ghi chú cần xử lý
+                            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-sm text-indigo-700">
+                              {activeTodoList.length}
+                            </span>
+                          </h2>
+                          <div className="flex flex-wrap items-center gap-1 text-blue-700">
+                            <button
+                              type="button"
+                              disabled={!activeTodoList.length || completingTodos}
+                              onClick={() => {
+                                if (window.confirm(`Đánh dấu đã xong tất cả ${activeTodoList.length} ghi chú?`)) {
+                                  completeTodos(activeTodoList.map((todo) => todo._id));
+                                }
+                              }}
+                              className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-blue-50 disabled:opacity-50"
+                            >
+                              <CheckIcon fontSize="small" />
+                              Đánh dấu đã xong tất cả
+                            </button>
+                            <IconButton
+                              aria-label="Lọc ghi chú"
+                              aria-expanded={showTodoFilter}
+                              size="small"
+                              onClick={() => setShowTodoFilter((open) => !open)}
+                              color={todoCategory ? "primary" : "default"}
+                            >
+                              <FilterListIcon fontSize="small" />
+                            </IconButton>
+                            <button
+                              type="button"
+                              onClick={openAddNote}
+                              className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-blue-50"
+                            >
+                              <AddIcon fontSize="small" />
+                              Thêm nhanh
+                            </button>
+                          </div>
                         </div>
 
-                        {/* List */}
-                        <div
-                          className="flex-grow overflow-y-auto divide-y divide-gray-100 p-2"
-                          style={{ maxHeight: "450px" }}
-                        >
-                          {activeTodoList.length > 0 ? (
-                            activeTodoList.map((todo, idx) => (
-                              <div
-                                key={todo._id}
-                                className="p-2 flex items-center justify-between gap-2.5 hover:bg-gray-50 transition rounded-lg"
-                              >
-                                <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                                  <div className="flex-1 min-w-0 text-left">
-                                    <p className="text-gray-800 font-semibold text-base whitespace-pre-wrap leading-relaxed">
-                                      {todo.noiDung}
-                                    </p>
-                                    <div className="flex items-start justify-between mt-1 text-base text-gray-400 w-full">
-                                      {todo.donHang ? (
-                                        <span
-                                          onClick={() => {
-                                            setOpenTodoPopover(false);
-                                            navigate(`/donhang/${todo.donHang._id}/edit`);
-                                          }}
-                                          className="font-bold text-blue-600 hover:underline cursor-pointer whitespace-normal break-words mr-2"
-                                          title={`BN: ${todo.donHang.benhNhan?.hoVaTen || "Trống"} - NK: ${todo.donHang.nhaKhoa?.tenGiaoDich || todo.donHang.nhaKhoa?.hoVaTen || "Trống"}`}
-                                        >
-                                          {`BN: ${todo.donHang.benhNhan?.hoVaTen || "Trống"} - NK: ${todo.donHang.nhaKhoa?.tenGiaoDich || todo.donHang.nhaKhoa?.hoVaTen || "Trống"}`}
-                                        </span>
-                                      ) : (
-                                        todo.maDonHang ? (
-                                          <span className="font-bold text-gray-500 whitespace-normal break-words mr-2">
-                                            {todo.maDonHang}
-                                          </span>
-                                        ) : <span />
-                                      )}
-                                      <span className="text-[10.5px] text-blue-700 font-semibold bg-blue-50 px-1.5 py-0.5 rounded select-none shrink-0">
-                                        {formatDateTime(todo.createdAt)}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                                {/* Checkbox đặt ở bên phải hàng */}
+                        {showTodoFilter && (
+                          <label className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-4 py-2 text-sm text-slate-600">
+                            Loại ghi chú
+                            <select
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                              value={todoCategory}
+                              onChange={(event) => {
+                                setTodoCategory(event.target.value);
+                                setSelectedTodoIds([]);
+                              }}
+                            >
+                              <option value="">Tất cả</option>
+                              {noteCategories.map(({ label }) => <option key={label}>{label}</option>)}
+                              <option>Khác</option>
+                            </select>
+                          </label>
+                        )}
+
+                        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100">
+                          {visibleTodos.map(({ todo, category }) => {
+                            const orderLabel = todo.donHang?._id
+                              ? `BN: ${todo.donHang.benhNhan?.hoVaTen || "Trống"} - NK: ${todo.donHang.nhaKhoa?.tenGiaoDich || todo.donHang.nhaKhoa?.hoVaTen || "Trống"}`
+                              : todo.maDonHang;
+                            return (
+                              <li key={todo._id} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                                 <input
                                   type="checkbox"
-                                  checked={false}
-                                  onChange={() => handleToggleCheckTodo(todo._id)}
-                                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer shrink-0"
+                                  aria-label={`Chọn ghi chú: ${todo.noiDung}`}
+                                  checked={selectedTodoIds.includes(todo._id)}
+                                  disabled={completingTodos}
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedTodoIds((current) => checked
+                                      ? [...current, todo._id]
+                                      : current.filter((id) => id !== todo._id));
+                                  }}
+                                  className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
                                 />
-                              </div>
-                            ))
-                          ) : (
-                            <div className="py-10 text-center text-gray-400 italic text-base">
-                              Không có ghi chú nào cần xử lý
-                            </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="whitespace-pre-wrap break-words text-sm font-medium leading-snug">
+                                    {todo.noiDung}
+                                  </p>
+                                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed text-slate-600">
+                                    {todo.donHang?._id ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          closeTodoPopover();
+                                          navigate(`/donhang/${todo.donHang._id}/edit`);
+                                        }}
+                                        className="break-words text-left hover:text-blue-700 hover:underline"
+                                      >
+                                        {orderLabel}
+                                      </button>
+                                    ) : orderLabel && <span>{orderLabel}</span>}
+                                    {orderLabel && <span aria-hidden="true">·</span>}
+                                    <time dateTime={todo.createdAt}>{formatDateTime(todo.createdAt)}</time>
+                                  </div>
+                                </div>
+                                {category && (
+                                  <span className={`max-w-[25%] self-end rounded-md px-2 py-0.5 text-center text-xs ${category.color}`}>
+                                    {category.label}
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                          {!visibleTodos.length && (
+                            <li className="px-4 py-8 text-center text-sm text-slate-500">
+                              {todoCategory ? "Không có ghi chú phù hợp" : "Không có ghi chú nào cần xử lý"}
+                            </li>
                           )}
-                        </div>
+                        </ul>
 
-                        {/* Footer */}
-                        <div className="p-2.5 bg-gray-50 border-t border-gray-100 flex gap-2 justify-end shrink-0">
-                          <Button
-                            size="small"
-                            onClick={() => {
-                              setOpenTodoPopover(false);
-                              navigate("/ghi-chu");
-                            }}
-                            variant="outlined"
-                            className="text-gray-600 border-gray-300 hover:bg-gray-100 font-bold text-[11px] px-3 py-1 rounded-lg lowercase first-letter:uppercase"
-                            style={{ textTransform: "none" }}
-                          >
-                            Mở rộng
-                          </Button>
-                          <Button
-                            size="small"
-                            onClick={() => {
-                              setOpenTodoPopover(false);
-                              setOpenGhiChuAddModal(true);
-                            }}
-                            variant="contained"
-                            color="primary"
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] px-3 py-1 rounded-lg"
-                            style={{ textTransform: "none" }}
-                          >
-                            Thêm
-                          </Button>
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm text-slate-600" aria-live="polite">
+                              Đã chọn {selectedVisibleIds.length}/{visibleTodos.length}
+                            </span>
+                            {selectedVisibleIds.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={completingTodos}
+                                onClick={() => completeTodos(selectedVisibleIds)}
+                                className="rounded-md px-2 py-1 text-sm text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                              >
+                                Đánh dấu đã xong
+                              </button>
+                            )}
+                          </div>
+                          <div className="ml-auto flex flex-wrap items-center gap-2">
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                closeTodoPopover();
+                                navigate("/ghi-chu");
+                              }}
+                              variant="outlined"
+                              sx={{ textTransform: "none", color: "#475569", borderColor: "#cbd5e1" }}
+                            >
+                              Mở rộng
+                            </Button>
+                            <Button
+                              size="small"
+                              onClick={openAddNote}
+                              variant="contained"
+                              startIcon={<AddIcon />}
+                              disableElevation
+                              sx={{ textTransform: "none", backgroundColor: "#2563eb" }}
+                            >
+                              Thêm ghi chú
+                            </Button>
+                          </div>
                         </div>
                       </Paper>
                     )}
