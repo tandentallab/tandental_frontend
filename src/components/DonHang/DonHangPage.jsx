@@ -609,30 +609,6 @@ const DonHangPage = () => {
 
   const filteredDonHangs = useMemo(() => {
     return donHangs.filter((dh) => {
-      if (debouncedSearch.trim()) {
-        const term = debouncedSearch.toLowerCase().trim();
-        const ma = (
-          dh.maDonHang || `TAN${dh._id.substring(dh._id.length - 8)}`
-        ).toLowerCase();
-        const nk = (
-          dh.nhaKhoa?.tenGiaoDich ||
-          dh.nhaKhoa?.hoVaTen ||
-          ""
-        ).toLowerCase();
-        const bs = (dh.bacSi?.hoVaTen || "").toLowerCase();
-        const bn = (dh.benhNhan?.hoVaTen || "").toLowerCase();
-        const spMatch = (dh.danhSachSanPham || []).some((item) =>
-          (item.sanPham?.tenSanPham || "").toLowerCase().includes(term)
-        );
-        if (
-          !ma.includes(term) &&
-          !nk.includes(term) &&
-          !bs.includes(term) &&
-          !bn.includes(term) &&
-          !spMatch
-        )
-          return false;
-      }
       if (!isDateInRange(dh.ngayNhan, appliedNgayNhan)) return false;
       if (!isDateInRange(dh.yeuCauHoanThanh, appliedYcHoanThanh)) return false;
       if (!isDateInRange(dh.henGiao, appliedHenGiao)) return false;
@@ -649,7 +625,6 @@ const DonHangPage = () => {
     });
   }, [
     donHangs,
-    debouncedSearch,
     appliedNgayNhan,
     appliedYcHoanThanh,
     appliedHenGiao,

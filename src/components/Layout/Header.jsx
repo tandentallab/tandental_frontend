@@ -433,7 +433,7 @@ const Header = ({ company, onToggleSidebar }) => {
                                 <ListItemText
                                   primary={
                                     <Typography variant="body2" sx={{ fontWeight: "bold", color: "#0f172a" }}>
-                                      Mã ĐH: {dh.maDonHang}
+                                      Mã ĐH: {dh.maDonHang || `TAN${dh._id.slice(-8).toUpperCase()}`}
                                     </Typography>
                                   }
                                   secondary={
