@@ -583,7 +583,7 @@ const Header = ({ company, onToggleSidebar }) => {
                     >
                       <NoteAddIcon className="!w-6 !h-6" />
                       {activeTodoList.length > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 bg-white text-blue-700 ring-1 ring-blue-100 rounded-full min-w-5 h-5 px-1 text-[10px] flex items-center justify-center font-bold shadow-sm">
+                        <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full min-w-5 h-5 px-1 text-[10px] flex items-center justify-center font-bold shadow-sm">
                           {activeTodoList.length}
                         </span>
                       )}
