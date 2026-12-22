@@ -4,6 +4,9 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { api } from "../../config/api";
 import dayjs from "dayjs";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { FileText } from "lucide-react";
+import "./DonHangForm.css";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
@@ -267,8 +270,8 @@ const SearchInput = ({
   const avatarChar = searchTerm ? searchTerm.charAt(0).toUpperCase() : "?";
 
   return (
-    <div className="flex items-center gap-3 relative" ref={wrapperRef}>
-      <div className="w-8 h-8 rounded-full bg-gray-300 text-white flex items-center justify-center font-bold text-base shrink-0 uppercase">
+    <div className="order-search flex items-center gap-3 relative" ref={wrapperRef}>
+      <div className="order-avatar w-8 h-8 rounded-full bg-gray-300 text-white flex items-center justify-center font-bold text-base shrink-0 uppercase">
         {avatarChar}
       </div>
       <div className="flex-1 relative">
@@ -279,6 +282,7 @@ const SearchInput = ({
         )}
         <input
           type="text"
+          aria-label={label || placeholder}
           className="w-full border-b border-gray-300 outline-none pb-1 text-base bg-transparent focus:border-blue-500"
           placeholder={placeholder}
           value={searchTerm}
@@ -299,13 +303,14 @@ const SearchInput = ({
               setLookupError(false);
               onChange("");
             }}
-            className="absolute right-0 top-0 text-gray-400 hover:text-gray-600 font-bold"
+            aria-label={`Xóa lựa chọn ${label || placeholder}`}
+            className="order-clear absolute right-0 top-0 text-gray-400 hover:text-gray-600 font-bold"
           >
             &times;
           </button>
         )}
         {isOpen && (
-          <div className="absolute top-full left-0 w-full mt-1 bg-white border shadow-lg rounded z-[100] max-h-60 overflow-y-auto">
+          <div className="order-options absolute top-full left-0 w-full mt-1 bg-white border shadow-lg rounded z-[100] max-h-60 overflow-y-auto">
             {loading ? (
               <div className="px-3 py-2 text-base text-gray-500 italic">
                 Đang tải...
@@ -361,7 +366,7 @@ const SearchInput = ({
                         <span className="text-[11px] text-blue-500 shrink-0">{remoteLabel}</span>
                       )}
                     </div>
-                    {item.sub && <div className="text-[12px] text-gray-400">{item.sub}</div>}
+                    {item.sub && <div className="order-option-detail text-[12px] text-gray-400">{item.sub}</div>}
                   </div>
                 ))}
               </>
@@ -399,11 +404,95 @@ const toLocalDT = (date) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+const NOTE_FIELDS = [
+  { name: "chiDinhBacSi", label: "Chỉ định của bác sĩ", tab: "Chỉ định BS", placeholder: "Nhập chỉ định bác sĩ..." },
+  { name: "ghiChuChung", label: "Ghi chú", tab: "Ghi chú chung", placeholder: "Nhập ghi chú..." },
+  { name: "ghiChuTaiChinh", label: "Ghi chú về tài chính", tab: "Tài chính", placeholder: "Nhập ghi chú tài chính..." },
+  { name: "ghiChuSanXuat", label: "Ghi chú sản xuất", tab: "Sản xuất", placeholder: "Nhập ghi chú sản xuất..." },
+];
+
+function OrderNotes({ compact, formData, onChange }) {
+  // Chỉ lưu tab đang xem. Nội dung cả bốn ô luôn lấy từ formData.
+  const [activeTab, setActiveTab] = useState(0);
+  const id = React.useId();
+
+  const handleTabKey = (event) => {
+    const next = {
+      ArrowRight: (activeTab + 1) % NOTE_FIELDS.length,
+      ArrowLeft: (activeTab + NOTE_FIELDS.length - 1) % NOTE_FIELDS.length,
+      Home: 0,
+      End: NOTE_FIELDS.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setActiveTab(next);
+    event.currentTarget.children[next].focus();
+  };
+
+  return (
+    <div className={compact ? "order-notes" : "flex-1 flex flex-col min-w-0"}>
+      {compact && (
+        <div role="tablist" aria-label="Ghi chú đơn hàng" onKeyDown={handleTabKey}>
+          {NOTE_FIELDS.map(({ name, tab }, index) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${name}`}
+              aria-selected={activeTab === index}
+              aria-controls={`${id}-panel-${name}`}
+              tabIndex={activeTab === index ? 0 : -1}
+              data-filled={Boolean(formData[name]?.trim())}
+              onClick={() => setActiveTab(index)}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      )}
+      {[0, 2].map((start) => (
+        <div key={start} className={compact ? "contents" : `flex flex-col sm:flex-row border-gray-100 ${start === 0 ? "border-b" : ""}`}>
+          {NOTE_FIELDS.slice(start, start + 2).map(({ name, label, placeholder }, column) => (
+            <div
+              key={name}
+              id={`${id}-panel-${name}`}
+              role={compact ? "tabpanel" : undefined}
+              aria-labelledby={compact ? `${id}-tab-${name}` : undefined}
+              hidden={compact && activeTab !== start + column}
+              className={compact ? undefined : `flex-1 min-w-0 p-4 flex flex-col gap-1 ${column === 0 ? "border-b sm:border-b-0 sm:border-r border-gray-100 sm:flex-none sm:w-[calc((100%_+_clamp(350px,30cqw,500px)_-_350px)/2)]" : ""}`}
+            >
+              {!compact && <label className="text-base text-gray-400 font-medium uppercase tracking-wide">{label}</label>}
+              <textarea
+                name={name}
+                aria-label={label}
+                value={formData[name] || ""}
+                onChange={onChange}
+                rows={start === 0 ? 4 : 3}
+                className="w-full min-h-20 md:min-h-36 outline-none text-base text-gray-700 bg-transparent placeholder-gray-300"
+                placeholder={placeholder}
+              />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false, onCreated }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { id } = useParams();
   const isEditMode = Boolean(id);
+  const desktop = useMediaQuery("(min-width: 768px)");
+  const compactCreate = !isEditMode && !desktop;
+  const timePickerSlots = {
+    textField: {
+      size: "small",
+      variant: "standard",
+      ...(!compactCreate && { inputProps: { style: { fontSize: "0.875rem", width: "6rem" } } }),
+    },
+  };
   const formDialogRef = useRef(null);
   useEffect(() => {
     if (inDialog && active) formDialogRef.current?.focus({ preventScroll: true });
@@ -1101,11 +1190,12 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
       aria-modal={inDialog || undefined}
       aria-label={inDialog ? (isEditMode ? "Sửa đơn hàng" : "Tạo đơn hàng") : undefined}
       hidden={!active}
-      className={`fixed inset-0 z-[1299] bg-white flex-col w-full h-full overflow-hidden ${active ? "flex" : "hidden"}`}
+      className={`fixed inset-0 z-[1299] bg-white flex-col w-full h-full overflow-hidden ${active ? "flex" : "hidden"} ${compactCreate ? "order-mobile" : ""}`}
     >
       {/* Top bar */}
-      <div className="h-10 bg-[#00a8ff] flex justify-between items-center px-4 shrink-0">
+      <div className="order-header h-10 bg-[#00a8ff] flex justify-between items-center px-4 shrink-0">
         <span className="text-white font-medium text-base flex items-center gap-2">
+          {compactCreate && <FileText aria-hidden="true" size={19} />}
           {isInvoiceTimeOnly
             ? "Chỉnh sửa giờ hẹn giao (đã xuất hóa đơn)"
             : isViewOnly
@@ -1136,15 +1226,16 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
           <>
             {/* Main form (scrollable) */}
             <div
-              className="flex-1 overflow-y-auto pb-4"
+              className="order-body flex-1 overflow-y-auto pb-4"
               style={isInvoiceTimeOnly ? { pointerEvents: "none" } : undefined}
             >
               <div className="w-full flex flex-col">
                 {/* Section 1: Customer info + clinic info + dates */}
-                <div className="flex flex-col sm:flex-row gap-0 w-full border-b border-gray-200">
-                  <div className="w-full sm:w-[30%] p-4 flex flex-col gap-6 border-b sm:border-b-0">
+                <div className={compactCreate ? "order-info" : "flex flex-col sm:flex-row gap-0 w-full border-b border-gray-200"}>
+                  <div className={compactCreate ? "order-contacts" : "w-full sm:w-[30%] p-4 flex flex-col gap-6 border-b sm:border-b-0"}>
                     <SearchInput
-                      label="Nha khoa"
+                      label={compactCreate ? "Tên nha khoa" : "Nha khoa"}
+                      placeholder={compactCreate ? "Tìm nha khoa..." : undefined}
                       options={nhaKhoasList}
                       value={formData.nhaKhoa}
                       onChange={(val) => {
@@ -1165,6 +1256,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                     <SearchInput
                       key={`doctor-${clinicId}`}
                       label="Bác sĩ"
+                      placeholder={compactCreate ? "Chọn / nhập BS..." : undefined}
                       options={bacSiList}
                       value={formData.bacSi}
                       onChange={(val) => setFormData({ ...formData, bacSi: val })}
@@ -1178,6 +1270,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                     <SearchInput
                       key={`patient-${clinicId}`}
                       label="Bệnh nhân"
+                      placeholder={compactCreate ? "Tên bệnh nhân..." : undefined}
                       options={benhNhanList}
                       value={formData.benhNhan}
                       onChange={(val) =>
@@ -1190,45 +1283,48 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                       onPickLocal={(item) => setAllBenhNhan((prev) => mergeById(prev, [item]))}
                     />
                   </div>
-                  <div className="w-full sm:w-[40%] p-4 flex flex-col gap-2">
-                    <div className="bg-[#d7f3ff] w-full h-full p-3 rounded-xl">
-                      <div>
-                        <span className="text-gray-600">Tên nha khoa:</span>
-                        <span className="font-bold text-gray-800 ml-1">
-                          {selectedNhaKhoaInfo?.nameDisplay || ""}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Địa chỉ:</span>
-                        <span className="font-bold text-gray-800 ml-1">
-                          {selectedNhaKhoaInfo?.diaChiCuThe || ""}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Điện thoại:</span>
-                        <span className="font-bold text-gray-800 ml-1">
-                          {selectedNhaKhoaInfo?.soDienThoai || ""}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Mô tả:</span>
-                        <span className="font-bold text-gray-800 ml-1">
-                          {selectedNhaKhoaInfo?.moTa || ""}
-                        </span>
+                  {!compactCreate && (
+                    <div className="w-full sm:w-[40%] p-4 flex flex-col gap-2">
+                      <div className="bg-[#d7f3ff] w-full h-full p-3 rounded-xl">
+                        <div>
+                          <span className="text-gray-600">Tên nha khoa:</span>
+                          <span className="font-bold text-gray-800 ml-1">
+                            {selectedNhaKhoaInfo?.nameDisplay || ""}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Địa chỉ:</span>
+                          <span className="font-bold text-gray-800 ml-1">
+                            {selectedNhaKhoaInfo?.diaChiCuThe || ""}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Điện thoại:</span>
+                          <span className="font-bold text-gray-800 ml-1">
+                            {selectedNhaKhoaInfo?.soDienThoai || ""}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Mô tả:</span>
+                          <span className="font-bold text-gray-800 ml-1">
+                            {selectedNhaKhoaInfo?.moTa || ""}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="w-full sm:w-[30%] p-4 flex flex-col gap-4 border-t sm:border-t-0">
+                  )}
+                  <div className={compactCreate ? "order-dates" : "w-full sm:w-[30%] p-4 flex flex-col gap-4 border-t sm:border-t-0"}>
                     {/* Ngày nhận */}
                     <div className="flex items-center gap-2">
-                      <label className="text-gray-500 inline-block w-32">Ngày nhận:</label>
+                      <label className="text-gray-500 inline-block w-32">{compactCreate ? "Ngày nhận" : "Ngày nhận:"}</label>
                       <button
                         type="button"
                         onClick={(e) => setNgayNhanAnchor(e.currentTarget)}
+                        aria-label={`Ngày nhận ${dayjs(formData.ngayNhan).format("DD/MM/YYYY")}`}
                         className="border-b border-gray-400 px-1 py-1 min-w-[90px] text-left hover:border-blue-500 transition-colors"
                       >
                         {formData.ngayNhan?.split("T")[0]
-                          ? dayjs(formData.ngayNhan.split("T")[0]).format("DD/MM/YYYY")
+                          ? dayjs(formData.ngayNhan.split("T")[0]).format(compactCreate ? "DD/MM" : "DD/MM/YYYY")
                           : "--/--/----"}
                       </button>
                       <CustomDateRangePicker
@@ -1246,20 +1342,21 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                           ampm={false}
                           value={formData.ngayNhan?.split("T")[1] ? dayjs(`2000-01-01T${formData.ngayNhan.split("T")[1]}`) : null}
                           onChange={val => handleDateChange("ngayNhan", formData.ngayNhan?.split("T")[0] || "", val ? val.format("HH:mm") : "00:00")}
-                          slotProps={{ textField: { size: "small", variant: "standard", inputProps: { style: { fontSize: "0.875rem", width: "6rem" } } } }}
+                          slotProps={timePickerSlots}
                         />
                       </LocalizationProvider>
                     </div>
                     {/* Y/c hoàn thành */}
                     <div className="flex items-center gap-2">
-                      <label className="text-gray-500 inline-block w-32">Y/c hoàn thành:</label>
+                      <label className="text-gray-500 inline-block w-32">{compactCreate ? "Y/c hoàn thành" : "Y/c hoàn thành:"}</label>
                       <button
                         type="button"
                         onClick={(e) => setYeuCauHoanThanhAnchor(e.currentTarget)}
+                        aria-label={`Y/c hoàn thành ${dayjs(formData.yeuCauHoanThanh).format("DD/MM/YYYY")}`}
                         className="border-b border-gray-400 px-1 py-1 min-w-[90px] text-left hover:border-blue-500 transition-colors"
                       >
                         {formData.yeuCauHoanThanh?.split("T")[0]
-                          ? dayjs(formData.yeuCauHoanThanh.split("T")[0]).format("DD/MM/YYYY")
+                          ? dayjs(formData.yeuCauHoanThanh.split("T")[0]).format(compactCreate ? "DD/MM" : "DD/MM/YYYY")
                           : "--/--/----"}
                       </button>
                       <CustomDateRangePicker
@@ -1277,7 +1374,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                           ampm={false}
                           value={formData.yeuCauHoanThanh?.split("T")[1] ? dayjs(`2000-01-01T${formData.yeuCauHoanThanh.split("T")[1]}`) : null}
                           onChange={val => handleDateChange("yeuCauHoanThanh", formData.yeuCauHoanThanh?.split("T")[0] || "", val ? val.format("HH:mm") : "00:00")}
-                          slotProps={{ textField: { size: "small", variant: "standard", inputProps: { style: { fontSize: "0.875rem", width: "6rem" } } } }}
+                          slotProps={timePickerSlots}
                         />
                       </LocalizationProvider>
                     </div>
@@ -1287,15 +1384,16 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                       data-delivery-time-controls
                       style={isInvoiceTimeOnly ? { pointerEvents: "auto" } : undefined}
                     >
-                      <label className="text-gray-500 inline-block w-32">Hẹn giao:</label>
+                      <label className="text-gray-500 inline-block w-32">{compactCreate ? "Hẹn giao" : "Hẹn giao:"}</label>
                       <button
                         type="button"
                         onClick={(e) => setHenGiaoAnchor(e.currentTarget)}
+                        aria-label={`Hẹn giao ${dayjs(formData.henGiao).format("DD/MM/YYYY")}`}
                         disabled={!canEditDeliveryTime || (isViewOnly && !isInvoiceTimeOnly)}
                         className="border-b border-gray-400 px-1 py-1 min-w-[90px] text-left hover:border-blue-500 transition-colors"
                       >
                         {formData.henGiao?.split("T")[0]
-                          ? dayjs(formData.henGiao.split("T")[0]).format("DD/MM/YYYY")
+                          ? dayjs(formData.henGiao.split("T")[0]).format(compactCreate ? "DD/MM" : "DD/MM/YYYY")
                           : "--/--/----"}
                       </button>
                       <CustomDateRangePicker
@@ -1314,7 +1412,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                           disabled={!canEditDeliveryTime || (isViewOnly && !isInvoiceTimeOnly)}
                           value={formData.henGiao?.split("T")[1] ? dayjs(`2000-01-01T${formData.henGiao.split("T")[1]}`) : null}
                           onChange={val => handleDateChange("henGiao", formData.henGiao?.split("T")[0] || "", val ? val.format("HH:mm") : "00:00")}
-                          slotProps={{ textField: { size: "small", variant: "standard", inputProps: { style: { fontSize: "0.875rem", width: "6rem" } } } }}
+                          slotProps={timePickerSlots}
                         />
                       </LocalizationProvider>
                     </div>
@@ -1322,7 +1420,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                 </div>
 
                 {/* Section 2: Products table */}
-                <div className="w-full bg-white shadow-sm border-t border-b border-gray-200">
+                <div className={compactCreate ? "order-products" : "w-full bg-white shadow-sm border-t border-b border-gray-200"}>
 
                   {/* ── Desktop table (md+) ── */}
                   <div className="hidden md:block">
@@ -1563,15 +1661,16 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                   </div>
 
                   {/* ── Mobile card layout (< md) ── */}
-                  <div className="block md:hidden">
+                  <div className="block md:hidden" role="group" aria-label="Sản phẩm">
                     {formData.danhSachSanPham.map((sp, index) => (
-                      <div key={index} className="border-b border-blue-100 bg-[#e1f5fe] p-3 space-y-2">
+                      <div key={index} className={compactCreate ? "order-product" : "border-b border-blue-100 bg-[#e1f5fe] p-3 space-y-2"}>
                         {/* Card header */}
-                        <div className="flex items-center justify-between">
+                        <div className={compactCreate ? "order-product-heading" : "flex flex-wrap items-center justify-between gap-y-2"}>
                           <span className="text-base font-semibold text-blue-700 uppercase tracking-wide">
                             Sản phẩm #{index + 1}
                           </span>
                           <button
+                            aria-label={`Xóa sản phẩm #${index + 1}`}
                             onClick={() => handleRemoveSanPham(index)}
                             className="text-gray-400 hover:text-red-500 transition"
                           >
@@ -1590,34 +1689,34 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                               />
                             </svg>
                           </button>
-                        </div>
-
-                        {/* Loại */}
-                        <div>
-                          <label className="block text-base text-gray-500 mb-1">Loại</label>
-                          <select
-                            value={sp.loaiDon}
-                            onChange={(e) => handleSanPhamChange(index, "loaiDon", e.target.value)}
-                            className="w-full border border-blue-200 rounded p-2 text-base outline-none bg-white"
-                          >
-                            <option value="Mới">Mới</option>
-                            <option value="Hàng sửa">Hàng sửa</option>
-                            <option value="Hàng làm lại">Hàng làm lại</option>
-                            <option value="Hàng bảo hành">Hàng bảo hành</option>
-                          </select>
-                          {["Hàng sửa", "Hàng làm lại", "Hàng bảo hành"].includes(sp.loaiDon) && sp.donHangCu && (
-                            <button
-                              type="button"
-                              onClick={() => handleViewDonHangGoc(sp.donHangCu)}
-                              className="text-base text-blue-600 underline mt-1"
+                          {/* Loại */}
+                          <div className={compactCreate ? "order-type" : "w-full"}>
+                            <label className="block text-base text-gray-500 mb-1">Loại</label>
+                            <select
+                              aria-label="Loại"
+                              value={sp.loaiDon}
+                              onChange={(e) => handleSanPhamChange(index, "loaiDon", e.target.value)}
+                              className="w-full border border-blue-200 rounded p-2 text-base outline-none bg-white"
                             >
-                              Xem đh gốc
-                            </button>
-                          )}
+                              <option value="Mới">Mới</option>
+                              <option value="Hàng sửa">Hàng sửa</option>
+                              <option value="Hàng làm lại">Hàng làm lại</option>
+                              <option value="Hàng bảo hành">Hàng bảo hành</option>
+                            </select>
+                            {["Hàng sửa", "Hàng làm lại", "Hàng bảo hành"].includes(sp.loaiDon) && sp.donHangCu && (
+                              <button
+                                type="button"
+                                onClick={() => handleViewDonHangGoc(sp.donHangCu)}
+                                className="text-base text-blue-600 underline mt-1"
+                              >
+                                Xem đh gốc
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         {/* Sản phẩm */}
-                        <div>
+                        <div className={compactCreate ? "order-product-name" : undefined}>
                           <label className="block text-base text-gray-500 mb-1">Sản phẩm</label>
                           <SearchInput
                             placeholder="Tìm sản phẩm..."
@@ -1634,7 +1733,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                         </div>
 
                         {/* Vị trí (hoặc Đơn giá nếu Mua giùm nha khoa) */}
-                        <div>
+                        <div className={compactCreate ? (isMuaGium(sp.sanPham) ? "order-unit-price" : "order-position") : undefined}>
                           <label className="block text-base text-gray-500 mb-1">
                             {isMuaGium(sp.sanPham) ? "Đơn giá" : "Vị trí"}
                           </label>
@@ -1645,6 +1744,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                                   <input
                                     type="text"
                                     inputMode="numeric"
+                                    aria-label="Đơn giá"
                                     value={formatDonGiaInput(sp.donGia)}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => handleSanPhamChange(index, "donGia", parseDonGiaInput(e.target.value))}
@@ -1672,6 +1772,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                               return (
                                 <input
                                   type="text"
+                                  aria-label="Vị trí"
                                   value={sp.viTriText || ""}
                                   onChange={(e) => handleSanPhamChange(index, "viTriText", e.target.value)}
                                   placeholder="Nhập vị trí..."
@@ -1696,11 +1797,12 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                         </div>
 
                         {/* Số lượng + Màu */}
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className={compactCreate ? "contents" : "grid grid-cols-2 gap-2"}>
                           <div>
                             <label className="block text-base text-gray-500 mb-1">Số lượng</label>
                             <input
                               type="number"
+                              aria-label="Số lượng"
                               min="0"
                               value={sp.soLuong}
                               onFocus={(e) => e.target.select()}
@@ -1715,6 +1817,8 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                             <label className="block text-base text-gray-500 mb-1">Màu</label>
                             <input
                               type="text"
+                              aria-label="Màu"
+                              placeholder={compactCreate ? "Màu" : undefined}
                               value={sp.mau}
                               onChange={(e) => handleSanPhamChange(index, "mau", e.target.value)}
                               className="w-full border border-blue-200 rounded p-2 outline-none bg-white text-base"
@@ -1724,33 +1828,34 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                         </div>
 
                         {/* Ghi chú (Mua giùm nha khoa: tên món hàng) */}
-                        <div>
+                        <div className={compactCreate ? "order-product-note" : undefined}>
                           <label className="block text-base text-gray-500 mb-1">
                             {isMuaGium(sp.sanPham) ? "Ghi chú (tên món hàng) *" : "Ghi chú"}
                           </label>
                           <input
                             type="text"
+                            aria-label={isMuaGium(sp.sanPham) ? "Ghi chú (tên món hàng)" : "Ghi chú sản phẩm"}
                             value={sp.ghiChu}
                             onChange={(e) => handleSanPhamChange(index, "ghiChu", e.target.value)}
-                            placeholder={isMuaGium(sp.sanPham) ? "Tên món hàng..." : ""}
+                            placeholder={isMuaGium(sp.sanPham) ? "Tên món hàng..." : compactCreate ? "Ghi chú riêng cho sản phẩm..." : ""}
                             className={`w-full border rounded p-2 outline-none bg-white text-base ${isMuaGium(sp.sanPham) && !(sp.ghiChu || "").trim() ? "border-orange-400" : "border-blue-200"}`}
                           />
                         </div>
 
                         {/* Yêu cầu thử */}
                         {!isMuaGium(sp.sanPham) && (
-                        <div>
+                        <div className={compactCreate ? "order-try" : undefined}>
                           <button
                             type="button"
+                            aria-label="Yêu cầu thử"
                             onClick={() => setYeuCauThuModal({ open: true, spIndex: index })}
                             className={`w-full text-base rounded px-3 py-2 transition font-medium border ${(sp.yeuCauThu || []).length > 0
                               ? "bg-blue-500 text-white border-blue-500 hover:bg-blue-600"
                               : "bg-white text-blue-500 border-blue-300 hover:bg-blue-50"
                               }`}
                           >
-                            {(sp.yeuCauThu || []).length > 0
-                              ? `Yêu cầu thử (${sp.yeuCauThu.length})`
-                              : "Yêu cầu thử"}
+                            {compactCreate ? "Thử" : "Yêu cầu thử"}
+                            {(sp.yeuCauThu || []).length > 0 && ` (${sp.yeuCauThu.length})`}
                           </button>
                         </div>
                         )}
@@ -1779,7 +1884,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                           ],
                         });
                       }}
-                      className="w-full py-4 px-6 bg-[#f0f9ff] text-green-600 font-bold hover:bg-blue-100 cursor-pointer flex items-center justify-start gap-2 transition"
+                      className={compactCreate ? "order-add-product" : "w-full py-4 px-6 bg-[#f0f9ff] text-green-600 font-bold hover:bg-blue-100 cursor-pointer flex items-center justify-start gap-2 transition"}
                     >
                       <span className="text-3xl leading-none font-black">+</span>
                       <span className="text-base mt-1">Thêm sản phẩm</span>
@@ -1789,65 +1894,11 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                 </div>
 
                 {/* Section 3: Notes + accessories */}
-                <div className="w-full border-t border-gray-200 shadow-sm">
-                  <div className="flex flex-col sm:flex-row sm:[container-type:inline-size]">
-                    {/* Left: notes (flex-1) */}
-                    <div className="flex-1 flex flex-col min-w-0">
-                      <div className="flex flex-col sm:flex-row border-b border-gray-100">
-                        {/* Chỉ định của bác sĩ */}
-                        <div className="flex-1 min-w-0 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1 sm:flex-none sm:w-[calc((100%_+_clamp(350px,30cqw,500px)_-_350px)/2)]">
-                          <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Chỉ định của bác sĩ</label>
-                          <textarea
-                            name="chiDinhBacSi"
-                            value={formData.chiDinhBacSi}
-                            onChange={handleInputChange}
-                            rows={4}
-                            className="w-full min-h-20 md:min-h-36 outline-none text-base text-gray-700 bg-transparent placeholder-gray-300"
-                            placeholder="Nhập chỉ định bác sĩ..."
-                          />
-                        </div>
-                        {/* Ghi chú */}
-                        <div className="flex-1 min-w-0 p-4 flex flex-col gap-1">
-                          <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú</label>
-                          <textarea
-                            name="ghiChuChung"
-                            value={formData.ghiChuChung}
-                            onChange={handleInputChange}
-                            rows={4}
-                            className="w-full min-h-20 md:min-h-36 outline-none text-base text-gray-700 bg-transparent placeholder-gray-300"
-                            placeholder="Nhập ghi chú..."
-                          />
-                        </div>
-                      </div>
-                      <div className="flex flex-col sm:flex-row border-gray-100">
-                        {/* Ghi chú tài chính */}
-                        <div className="flex-1 min-w-0 p-4 border-b sm:border-b-0 sm:border-r border-gray-100 flex flex-col gap-1 sm:flex-none sm:w-[calc((100%_+_clamp(350px,30cqw,500px)_-_350px)/2)]">
-                          <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú về tài chính</label>
-                          <textarea
-                            name="ghiChuTaiChinh"
-                            value={formData.ghiChuTaiChinh}
-                            onChange={handleInputChange}
-                            rows={3}
-                            className="w-full min-h-20 md:min-h-36 outline-none text-base text-gray-700 bg-transparent placeholder-gray-300"
-                            placeholder="Nhập ghi chú tài chính..."
-                          />
-                        </div>
-                        {/* Ghi chú sản xuất */}
-                        <div className="flex-1 min-w-0 p-4 flex flex-col gap-1">
-                          <label className="text-base text-gray-400 font-medium uppercase tracking-wide">Ghi chú sản xuất</label>
-                          <textarea
-                            name="ghiChuSanXuat"
-                            value={formData.ghiChuSanXuat || ""}
-                            onChange={handleInputChange}
-                            rows={3}
-                            className="w-full min-h-20 md:min-h-36 outline-none text-base text-gray-700 bg-transparent placeholder-gray-300"
-                            placeholder="Nhập ghi chú sản xuất..."
-                          />
-                        </div>
-                      </div>
-                    </div>
+                <div className={compactCreate ? "order-notes-area" : "w-full border-t border-gray-200 shadow-sm"}>
+                  <div className={compactCreate ? "" : "flex flex-col sm:flex-row sm:[container-type:inline-size]"}>
+                    <OrderNotes compact={compactCreate} formData={formData} onChange={handleInputChange} />
                     {/* Right: phụ kiện */}
-                    <div className="sm:w-[clamp(350px,30cqw,500px)] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0">
+                    <div className={compactCreate ? "order-accessories" : "sm:w-[clamp(350px,30cqw,500px)] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0"}>
                       <DanhSachPhuKien
                         phuKienDaChon={formData.danhSachPhuKien}
                         applyCatalogOrder={!isEditMode}
@@ -1872,7 +1923,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
 
       {/* Footer save bar */}
       {!isPageLoading && (
-        <div className="bg-gray-100 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-2 border-t z-10 shadow-lg shrink-0">
+        <div className={compactCreate ? "order-actions" : "bg-gray-100 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-2 border-t z-10 shadow-lg shrink-0"}>
           <div className="flex flex-wrap gap-2">
             {isEditMode && (
               <button
