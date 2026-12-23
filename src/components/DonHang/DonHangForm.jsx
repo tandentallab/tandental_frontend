@@ -7,6 +7,7 @@ import dayjs from "dayjs";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { FileText } from "lucide-react";
 import "./DonHangForm.css";
+import "./OrderMobileDialogs.css";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
@@ -1900,6 +1901,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
                     {/* Right: phụ kiện */}
                     <div className={compactCreate ? "order-accessories" : "sm:w-[clamp(350px,30cqw,500px)] border-t sm:border-t-0 sm:border-l border-gray-200 p-4 shrink-0"}>
                       <DanhSachPhuKien
+                        compactCreate={compactCreate}
                         phuKienDaChon={formData.danhSachPhuKien}
                         applyCatalogOrder={!isEditMode}
                         implantEnabled={hasImplant && !isViewOnly}
@@ -2005,6 +2007,7 @@ const DonHangForm = ({ inDialog = false, active = true, refreshOrderList = false
         )}
 
         <ChonViTriRangModal
+          compactCreate={compactCreate}
           isOpen={isViTriModalOpen}
           onClose={() => setIsViTriModalOpen(false)}
           initialViTri={formData.danhSachSanPham[editingSpIndex]?.viTri || []}

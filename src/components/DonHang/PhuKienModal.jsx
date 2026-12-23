@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
+import { Check, ChevronRight, Search } from 'lucide-react';
 import PhuKienImplantColumn from './PhuKienImplantColumn';
 import { api } from '../../config/api';
 
 const catalogUrl = '/donhang/phu-kien';
 const normalizeName = (name) => name.trim().normalize('NFC').toLocaleLowerCase('vi');
 
-const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant, applyCatalogOrder }) => {
+function QuantityStepper({ item, onChange }) {
+    const quantity = Number(item.soLuong);
+    const valid = Number.isSafeInteger(quantity) && quantity >= 1;
+    return (
+        <div className="accessory-stepper">
+            <button type="button" aria-label={`Giảm số lượng ${item.tenPhuKien}`}
+                disabled={!valid || quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>
+            <span>{item.soLuong}</span>
+            <button type="button" aria-label={`Tăng số lượng ${item.tenPhuKien}`}
+                disabled={!valid || quantity === Number.MAX_SAFE_INTEGER} onClick={() => onChange(quantity + 1)}>+</button>
+        </div>
+    );
+}
+
+const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initialImplant, reservedImplant, applyCatalogOrder, compactCreate = false }) => {
     const [implant, setImplant] = useState(initialImplant);
     const [lastAddedImplant, setLastAddedImplant] = useState(null);
     const implantShown = implantEnabled ? implant : reservedImplant;
@@ -94,20 +109,22 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-[10000] flex justify-center items-center">
-            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className={`bg-white ${showImplant ? "w-[1112px]" : "w-[800px]"} max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden`}>
-                <div className="bg-[#00a8ff] text-white px-4 py-3 flex justify-between items-center shrink-0">
+            <div role="dialog" aria-modal="true" aria-label="Phụ kiện" className={compactCreate ? "order-modal order-accessory-modal" : `bg-white ${showImplant ? "w-[1112px]" : "w-[800px]"} max-w-full h-[500px] max-h-[95vh] rounded-lg shadow-2xl flex flex-col overflow-hidden`}>
+                <div className={compactCreate ? "order-modal-header" : "bg-[#00a8ff] text-white px-4 py-3 flex justify-between items-center shrink-0"}>
                     <h3 className="font-semibold text-lg">Phụ kiện</h3>
                     <button type="button" aria-label="Đóng" disabled={saving} onClick={onClose} className="text-2xl font-bold hover:text-gray-200 leading-none">&times;</button>
                 </div>
 
-                <div className={showImplant ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row" : "flex flex-1 overflow-hidden"}>
+                <div className={compactCreate ? "accessory-columns" : showImplant ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row" : "flex flex-1 overflow-hidden"}>
                     {/* Cột trái */}
-                    <div className={showImplant
+                    <div className={compactCreate ? "accessory-catalog" : showImplant
                         ? "flex flex-col border-r bg-gray-50 lg:w-56 lg:shrink-0"
                         : "w-[300px] border-r flex flex-col bg-gray-50"}>
-                        <div className="p-3 border-b">
+                        <div className={compactCreate ? "accessory-search" : "p-3 border-b"}>
+                            {compactCreate && <Search size={16} aria-hidden="true" />}
                             <input
                                 type="text" placeholder="Tìm kiếm phụ kiện"
+                                aria-label="Tìm kiếm phụ kiện"
                                 value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full px-3 py-1.5 border rounded outline-none text-base"
                             />
@@ -120,11 +137,12 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                             {filteredCatalog.map((item) => {
                                 const { _id, tenPhuKien } = item;
                                 const catalogIndex = managing ? catalog.indexOf(item) : -1;
-                                const selected = selectedList.some((entry) =>
+                                const selectedIndex = selectedList.findIndex((entry) =>
                                     normalizeName(entry.tenPhuKien) === normalizeName(tenPhuKien)
                                 );
+                                const selected = selectedIndex !== -1;
                                 return managing ? (
-                                    <div key={_id} className="flex items-center justify-between gap-2 border-b px-4 py-3">
+                                    <div key={_id} className={compactCreate ? "accessory-manage" : "flex items-center justify-between gap-2 border-b px-4 py-3"}>
                                         <span className="min-w-0 break-words font-medium text-gray-700">{tenPhuKien}</span>
                                         <div className="flex shrink-0 gap-2">
                                             <button type="button" disabled={saving || loading || Boolean(searchTerm.trim()) || catalogIndex === 0}
@@ -146,16 +164,31 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                         </div>
                                     </div>
                                 ) : (
-                                    <button key={_id} type="button" disabled={selected} aria-label={`Chọn ${tenPhuKien}`}
-                                        onClick={() => setSelectedList((items) => orderSelected([
-                                            ...items, { tenPhuKien, soLuong: 1, soHuu: 'Nha khoa' },
-                                        ]))}
-                                        className="flex w-full justify-between items-center gap-2 px-4 py-3 border-b text-left hover:bg-gray-100 disabled:cursor-default">
-                                        <span className="min-w-0 break-words text-base font-medium text-gray-700">{tenPhuKien}</span>
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                                        </span>
-                                    </button>
+                                    <div key={_id} className={compactCreate ? "accessory-choice" : "contents"}>
+                                        <button type="button" disabled={selected} aria-label={`Chọn ${tenPhuKien}`}
+                                            onClick={() => setSelectedList((items) => orderSelected([
+                                                ...items, { tenPhuKien, soLuong: 1, soHuu: 'Nha khoa' },
+                                            ]))}
+                                            className={compactCreate ? "accessory-pick" : "flex w-full justify-between items-center gap-2 px-4 py-3 border-b text-left hover:bg-gray-100 disabled:cursor-default"}>
+                                            {compactCreate && (
+                                                <span className="accessory-mark" aria-hidden="true">
+                                                    {selected && <Check size={13} strokeWidth={3} />}
+                                                </span>
+                                            )}
+                                            <span className="min-w-0 break-words text-base font-medium text-gray-700">{tenPhuKien}</span>
+                                            {compactCreate ? (
+                                                !selected && <ChevronRight size={16} aria-hidden="true" />
+                                            ) : (
+                                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                                                </span>
+                                            )}
+                                        </button>
+                                        {compactCreate && selected && (
+                                            <QuantityStepper item={selectedList[selectedIndex]}
+                                                onChange={(soLuong) => updateSelected(selectedIndex, { soLuong })} />
+                                        )}
+                                    </div>
                                 );
                             })}
                         </div>
@@ -193,20 +226,28 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                     </div>
 
                     {/* Cột phụ kiện đã chọn */}
-                    <div className={`min-w-0 flex-1 flex flex-col p-4 bg-white ${showImplant ? "lg:w-[416px] lg:flex-none" : ""}`}>
-                        <div className="flex text-base font-semibold text-gray-600 border-b pb-2 mb-2">
-                            <div className="w-12 text-center">S.L</div>
-                            <div className="flex-1">{showImplant ? "Phụ kiện đã chọn" : "Phụ kiện"}</div>
-                            <div className="w-40 text-center">Sở hữu</div>
-                            <div className="w-8"></div>
-                        </div>
+                    <div className={compactCreate ? "accessory-selected" : `min-w-0 flex-1 flex flex-col p-4 bg-white ${showImplant ? "lg:w-[416px] lg:flex-none" : ""}`}>
+                        {compactCreate ? (
+                            <div className="accessory-heading">
+                                <strong>Đã chọn</strong>
+                                <span>S.Lượng</span>
+                                <span>Sở hữu / Lab</span>
+                            </div>
+                        ) : (
+                            <div className="flex text-base font-semibold text-gray-600 border-b pb-2 mb-2">
+                                <div className="w-12 text-center">S.L</div>
+                                <div className="flex-1">{showImplant ? "Phụ kiện đã chọn" : "Phụ kiện"}</div>
+                                <div className="w-40 text-center">Sở hữu</div>
+                                <div className="w-8"></div>
+                            </div>
+                        )}
                         <div className="flex-1 overflow-y-auto">
                             {selectedList.length === 0 && implantShown.length === 0 && (
                                 <div className="text-center text-gray-400 mt-10 text-base">Vui lòng chọn</div>
                             )}
                             {selectedList.map((item, idx) => (
-                                    <div key={idx} className="flex items-center text-base py-3 border-b border-gray-50 hover:bg-gray-50">
-                                        <div className="w-12 flex justify-center">
+                                    <div key={idx} className={compactCreate ? "accessory-item" : "flex items-center text-base py-3 border-b border-gray-50 hover:bg-gray-50"}>
+                                        <div className={compactCreate ? "accessory-count" : "w-12 flex justify-center"}>
                                             <input
                                                 type="number"
                                                 min={1}
@@ -217,9 +258,9 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                                 className="w-10 text-center border-b border-gray-300 focus:border-blue-500 outline-none font-medium bg-transparent"
                                             />
                                         </div>
-                                        <div className="min-w-0 flex-1 break-words text-gray-800 font-medium">{item.tenPhuKien}</div>
+                                        <div className="accessory-name min-w-0 flex-1 break-words text-gray-800 font-medium">{item.tenPhuKien}</div>
 
-                                        <div className="w-40 flex justify-center gap-4">
+                                        <div className={compactCreate ? "accessory-owner" : "w-40 flex justify-center gap-4"}>
                                             <label className="flex items-center gap-1.5 cursor-pointer text-gray-700">
                                                 <input
                                                     type="radio"
@@ -248,8 +289,8 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                     </div>
                             ))}
                             {implantShown.map((item) => (
-                                <div key={item.vatLieu} className="flex items-center border-b border-gray-50 py-3 text-base hover:bg-gray-50">
-                                    <div className="flex w-12 shrink-0 justify-center">
+                                <div key={item.vatLieu} className={compactCreate ? "accessory-item" : "flex items-center border-b border-gray-50 py-3 text-base hover:bg-gray-50"}>
+                                    <div className={compactCreate ? "accessory-count" : "flex w-12 shrink-0 justify-center"}>
                                         {implantEnabled ? (
                                             <input type="number" min={1} step={1} value={item.soLuong}
                                                 autoFocus={lastAddedImplant === item.vatLieu}
@@ -261,11 +302,11 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                                                 className="w-10 border-b border-gray-300 bg-transparent text-center font-medium outline-none focus:border-blue-500" />
                                         ) : item.soLuong}
                                     </div>
-                                    <div className="min-w-0 flex-1 break-words font-medium text-gray-800">{item.tenVatLieu}</div>
-                                    <div className="w-40 shrink-0 text-center text-sm text-blue-700">
+                                    <div className="accessory-name min-w-0 flex-1 break-words font-medium text-gray-800">{item.tenVatLieu}</div>
+                                    <div className={compactCreate ? "text-center text-xs text-blue-700" : "w-40 shrink-0 text-center text-sm text-blue-700"}>
                                         {implantEnabled ? "Implant · Lab" : "Implant · Đang cho mượn"}
                                     </div>
-                                    <div className="w-8 shrink-0 text-center">
+                                    <div className={compactCreate ? "accessory-remove" : "w-8 shrink-0 text-center"}>
                                         {implantEnabled && (
                                             <button type="button" className="text-gray-400 hover:text-red-500"
                                                 aria-label={`Bỏ phụ kiện implant ${item.tenVatLieu}`}
@@ -279,7 +320,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                         </div>
                     </div>
                     {showImplant && (
-                        <div className="shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
+                        <div className={compactCreate ? "accessory-implants" : "shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto"}>
                             <PhuKienImplantColumn enabled={implantEnabled}
                                 selected={implantShown}
                                 reserved={reservedImplant} onSelect={addImplant} />
@@ -287,7 +328,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                     )}
                 </div>
 
-                <div className="p-4 border-t flex items-center justify-between gap-3 bg-gray-50 shrink-0">
+                <div className={compactCreate ? "order-modal-footer justify-between" : "p-4 border-t flex items-center justify-between gap-3 bg-gray-50 shrink-0"}>
                     <button type="button" disabled={saving} className="text-blue-600 hover:underline"
                         onClick={() => {
                             setManaging(!managing);
@@ -304,7 +345,7 @@ const PhuKienModal = ({ onClose, initialSelected, onSave, implantEnabled, initia
                             );
                             onClose();
                         }}
-                        className="bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full shadow-sm text-base font-bold transition disabled:opacity-50">
+                        className={compactCreate ? "order-modal-confirm disabled:opacity-50" : "bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full shadow-sm text-base font-bold transition disabled:opacity-50"}>
                         Đồng ý
                     </button>
                 </div>

@@ -3,7 +3,7 @@ import PhuKienModal from './PhuKienModal';
 
 const DanhSachPhuKien = ({
     phuKienDaChon = [], setPhuKienDaChon, implantEnabled = false,
-    implant = [], reservedImplant = [], readOnly = false, applyCatalogOrder = false,
+    implant = [], reservedImplant = [], readOnly = false, applyCatalogOrder = false, compactCreate = false,
 }) => {
     const showImplant = implantEnabled || reservedImplant.length > 0;
     const implantShown = implantEnabled ? implant : reservedImplant;
@@ -55,6 +55,7 @@ const DanhSachPhuKien = ({
 
             {isModalOpen && (
                 <PhuKienModal
+                    compactCreate={compactCreate}
                     onClose={() => setIsModalOpen(false)}
                     initialSelected={phuKienDaChon}
                     onSave={setPhuKienDaChon}

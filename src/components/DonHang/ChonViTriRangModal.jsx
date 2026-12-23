@@ -36,13 +36,10 @@ function ToothIcon({ num, width, height }) {
     );
 }
 
-// Mobile gap between teeth (px) — must match the flex gap below
-const M_ROW_GAP = 3;
-const M_N = 8; // teeth per section
-
 // ── Mobile horizontal row of 8 teeth ─────────────────────────────────────────
 // isUpper: border bar on bottom edge; !isUpper: on top edge
-function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, isDragging, bindCell, bindTouchCell }) {
+function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, isDragging, bindCell, bindTouchCell, compactCreate }) {
+    const gap = compactCreate ? 0 : 3;
     const rowRef = useRef(null);
     const [rowWidth, setRowWidth] = useState(0);
 
@@ -77,13 +74,11 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
         return segs;
     };
 
-    // Pixel-accurate position: each cell = (rowWidth - gaps) / N
-    // left  = col * (cellW + gap)
-    // width = count * cellW + (count-1) * gap
-    const cellW = rowWidth > 0 ? (rowWidth - M_ROW_GAP * (M_N - 1)) / M_N : 0;
+    // Use the same gap for the teeth and their selection bars.
+    const cellW = rowWidth > 0 ? (rowWidth - gap * (teeth.length - 1)) / teeth.length : 0;
     const segStyle = (seg) => ({
-        left: seg.start * (cellW + M_ROW_GAP),
-        width: (seg.end - seg.start + 1) * cellW + (seg.end - seg.start) * M_ROW_GAP,
+        left: seg.start * (cellW + gap),
+        width: (seg.end - seg.start + 1) * cellW + (seg.end - seg.start) * gap,
     });
 
     const renderBorders = (segs, color) =>
@@ -92,7 +87,7 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
                 position: 'absolute',
                 ...segStyle(seg),
                 height: 3, borderRadius: 2,
-                backgroundColor: color, zIndex: 50,
+                backgroundColor: color, zIndex: 50, pointerEvents: 'none',
                 ...(isUpper ? { bottom: 0 } : { top: 0 }),
             }} />
         ));
@@ -100,12 +95,14 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
     return (
         <div style={{ width: '100%' }}>
             {/* Section label */}
-            <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: 4, marginBottom: 2 }}>
-                {label}
-            </div>
+            {!compactCreate && (
+                <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: 4, marginBottom: 2 }}>
+                    {label}
+                </div>
+            )}
 
             {/* Number row */}
-            <div style={{ display: 'flex', width: '100%', gap: M_ROW_GAP }}>
+            <div style={{ display: 'flex', width: '100%', gap }}>
                 {teeth.map((num) => {
                     const s = getStatus(num);
                     const sel = s.isRoi || s.isCau || s.isDragging;
@@ -113,10 +110,10 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
                         <div
                             key={num}
                             style={{
-                                flex: 1, textAlign: 'center', fontSize: 10,
+                                flex: 1, textAlign: 'center', fontSize: compactCreate ? 'clamp(10px, 2.8vw, 14px)' : 10,
                                 padding: '1px 0',
                                 fontWeight: sel ? 700 : 500,
-                                color: s.isDragging ? 'orange' : (sel ? 'blue' : '#9ca3af'),
+                                color: s.isDragging ? 'orange' : (sel ? 'blue' : compactCreate ? '#182d47' : '#9ca3af'),
                                 cursor: 'pointer', userSelect: 'none',
                             }}
                             {...bindCell(num)}
@@ -136,7 +133,7 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
                 {renderBorders(getSegments(false), 'blue')}
                 {isDragging && renderBorders(getSegments(true), 'orange')}
 
-                <div style={{ display: 'flex', width: '100%', gap: M_ROW_GAP }}>
+                <div style={{ display: 'flex', width: '100%', gap }}>
                     {teeth.map((num) => (
                         <div
                             key={num}
@@ -144,7 +141,7 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
                             {...bindCell(num)}
                             {...bindTouchCell(num)}
                         >
-                            <ToothIcon num={num} width="100%" height={56} />
+                            <ToothIcon num={num} width="100%" height={compactCreate ? 'clamp(38px, 9vw, 60px)' : 56} />
                         </div>
                     ))}
                 </div>
@@ -156,7 +153,7 @@ function MobileSection({ teeth, label, isUpper, selectedMap, currentDragRange, i
 // ── Main modal ────────────────────────────────────────────────────────────────
 export default function ChonViTriRangModal({
     isOpen, open, onClose, onSave, onConfirm,
-    initialViTri = [], tenSanPham = 'Sản phẩm',
+    initialViTri = [], tenSanPham = 'Sản phẩm', compactCreate = false,
 }) {
     const visible = isOpen || open;
 
@@ -393,7 +390,7 @@ export default function ChonViTriRangModal({
     const cauText = selectedObjects.filter((s) => s.kieu === 'Cầu').map((s) => `${s.soRang[0]}->${s.soRang[s.soRang.length - 1]}`).join(', ');
     const dividerX = colToX(7) + TW + SEC_GAP / 2;
 
-    // ── Mobile layout: 4 sections stacked vertically, each with 8 teeth in a row ─
+    // Keep each group of eight intact. The create form pairs the groups by jaw.
     if (isMobile) {
         const sections = [
             { teeth: upperLeft, label: 'Hàm trên – Bên trái', isUpper: true },
@@ -408,17 +405,18 @@ export default function ChonViTriRangModal({
                 onMouseUp={() => commitDrag()}
             >
                 <div
-                    className="bg-white rounded-t-2xl shadow-2xl flex flex-col select-none w-full"
-                    style={{ maxHeight: '94vh' }}
+                    role="dialog" aria-modal="true" aria-label="Vị trí răng"
+                    className={compactCreate ? "order-modal order-fdi select-none" : "bg-white rounded-t-2xl shadow-2xl flex flex-col select-none w-full"}
+                    style={compactCreate ? undefined : { maxHeight: '94vh' }}
                 >
                     {/* Header */}
-                    <div className="bg-[#00a8ff] text-white px-5 py-3 flex items-center justify-between rounded-t-2xl shrink-0">
+                    <div className={compactCreate ? "order-modal-header" : "bg-[#00a8ff] text-white px-5 py-3 flex items-center justify-between rounded-t-2xl shrink-0"}>
                         <span className="text-base font-semibold">Vị trí răng</span>
-                        <button onClick={onClose} className="text-2xl font-bold leading-none hover:opacity-80">&times;</button>
+                        <button aria-label="Đóng" onClick={onClose} className="text-2xl font-bold leading-none hover:opacity-80">&times;</button>
                     </div>
 
                     {/* Product + summary */}
-                    <div className="px-4 pt-3 pb-2 shrink-0 border-b border-gray-100">
+                    <div className={compactCreate ? "order-fdi-summary" : "px-4 pt-3 pb-2 shrink-0 border-b border-gray-100"}>
                         <div className="font-bold text-gray-800 text-base uppercase tracking-wide mb-0.5">{tenSanPham}</div>
                         <div className="text-base text-gray-600 space-y-0.5 min-h-[14px]">
                             {roiText && <div><b>Rời:</b> {roiText}</div>}
@@ -427,13 +425,12 @@ export default function ChonViTriRangModal({
                         </div>
                     </div>
 
-                    {/* 4 sections stacked */}
-                    <div className="overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', padding: '4px 12px 16px' }}>
+                    <div className="overflow-y-auto" style={{ flex: compactCreate ? '0 1 auto' : 1, minHeight: 0 }}>
+                        <div className={compactCreate ? "order-fdi-chart" : "flex flex-col pt-1 px-3 pb-4"}>
                             {sections.map((sec, idx) => (
                                 <div
                                     key={sec.label}
-                                    style={{
+                                    style={compactCreate ? undefined : {
                                         borderBottom: idx < 3 ? '1px solid #e5e7eb' : 'none',
                                         paddingTop: 8,
                                         paddingBottom: 8,
@@ -441,6 +438,7 @@ export default function ChonViTriRangModal({
                                 >
                                     <MobileSection
                                         {...sec}
+                                        compactCreate={compactCreate}
                                         selectedMap={selectedMap}
                                         currentDragRange={currentDragRange}
                                         isDragging={isDragging}
@@ -453,14 +451,14 @@ export default function ChonViTriRangModal({
                     </div>
 
                     {/* Footer */}
-                    <div className="flex justify-end px-5 py-3 border-t bg-gray-50 shrink-0">
+                    <div className={compactCreate ? "order-modal-footer justify-end" : "flex justify-end px-5 py-3 border-t bg-gray-50 shrink-0"}>
                         <button
                             onClick={() => {
                                 if (onSave) onSave(selectedObjects);
                                 if (onConfirm) onConfirm(selectedObjects);
                                 onClose?.();
                             }}
-                            className="bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full text-base font-bold shadow-md transition"
+                            className={compactCreate ? "order-modal-confirm" : "bg-[#00a8ff] hover:bg-blue-500 text-white px-8 py-2 rounded-full text-base font-bold shadow-md transition"}
                         >
                             Đồng ý
                         </button>

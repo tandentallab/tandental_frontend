@@ -42,6 +42,7 @@ function renderOrder(width = 390, path = "/donhang/create") {
       { _id: "mg", tenSanPham: "Mua giùm", nhomSanPham: "Mua giùm nha khoa", loaiTinh: "Khác" },
     ],
     "/donhang/dh": { _id: "dh", danhSachSanPham: [], ghiChuChung: "Ghi chú cũ" },
+    "/donhang/phu-kien": [{ _id: "pk", tenPhuKien: "Khay lấy dấu" }],
     "/phieu-bao-hanh/don-hang/dh": [],
   };
   api.get.mockImplementation(async (url) => ({ data: { data: rows[url], hasMore: false } }));
@@ -79,6 +80,13 @@ test("mobile order preserves tooth positions, try-in requests and notes when sav
   const products = within(screen.getByRole("group", { name: "Sản phẩm" }));
   await choose(products.getByPlaceholderText("Tìm sản phẩm..."), "Mão sứ");
   fireEvent.click(products.getByText("Chọn răng..."));
+  const chart = within(screen.getByRole("dialog", { name: "Vị trí răng" }));
+  expect(chart.queryByText(/Hàm (trên|dưới)/)).not.toBeInTheDocument();
+  const teeth = chart.getAllByRole("img").map((img) => img.alt);
+  expect(teeth.join(" ")).toBe(
+    "18 17 16 15 14 13 12 11 21 22 23 24 25 26 27 28 48 47 46 45 44 43 42 41 31 32 33 34 35 36 37 38"
+  );
+  expect(chart.getAllByText(/^\d{2}$/).map((node) => node.textContent)).toEqual(teeth);
   for (const number of ["11", "21"]) {
     const tooth = screen.getByAltText(number);
     fireEvent.touchStart(tooth);
@@ -116,6 +124,12 @@ test("mobile order preserves tooth positions, try-in requests and notes when sav
   expect(screen.getByLabelText("Chỉ định của bác sĩ")).toHaveValue(notes.chiDinhBacSi);
   expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
 
+  fireEvent.click(screen.getByRole("button", { name: /^Sở hữu/ }));
+  const accessories = within(screen.getByRole("dialog", { name: "Phụ kiện" }));
+  fireEvent.click(await accessories.findByLabelText("Chọn Khay lấy dấu"));
+  fireEvent.click(accessories.getByLabelText("Tăng số lượng Khay lấy dấu"));
+  fireEvent.click(accessories.getByLabelText("Lab"));
+  fireEvent.click(accessories.getByText("Đồng ý"));
   save();
   await waitFor(() => expect(onCreated).toHaveBeenCalledWith("dh"));
   expect(api.post).toHaveBeenCalledTimes(1);
@@ -123,6 +137,7 @@ test("mobile order preserves tooth positions, try-in requests and notes when sav
     ...notes,
     nhaKhoa: "nk",
     benhNhan: "bn",
+    danhSachPhuKien: [{ tenPhuKien: "Khay lấy dấu", soLuong: 2, soHuu: "Lab" }],
     danhSachSanPham: [expect.objectContaining({
       sanPham: "sp",
       soLuong: 2,
@@ -132,6 +147,34 @@ test("mobile order preserves tooth positions, try-in requests and notes when sav
       yeuCauThu: [expect.objectContaining({ congDoan: "Thử Sườn" })],
     })],
   }));
+});
+
+test("mobile FDI keeps a bridge across the midline and discards edits on close", () => {
+  renderOrder(320);
+  const products = within(screen.getByRole("group", { name: "Sản phẩm" }));
+  fireEvent.click(products.getByText("Chọn răng..."));
+  const start = screen.getByText("42");
+  const end = screen.getByAltText("32");
+  const original = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => end });
+  try {
+    fireEvent.touchStart(start);
+    fireEvent.touchMove(start, { touches: [{ clientX: 180, clientY: 140 }] });
+    fireEvent.touchEnd(start);
+  } finally {
+    if (original) Object.defineProperty(document, "elementFromPoint", original);
+    else delete document.elementFromPoint;
+  }
+  fireEvent.click(screen.getByText("Đồng ý"));
+  expect(products.getByLabelText("Số lượng")).toHaveValue(4);
+  fireEvent.click(products.getByText("42->32"));
+  const inside = screen.getByAltText("41");
+  fireEvent.touchStart(inside);
+  fireEvent.touchEnd(inside);
+  expect(screen.getByText("Chưa chọn răng nào")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(products.getByText("42->32")).toBeInTheDocument();
+  expect(products.getByLabelText("Số lượng")).toHaveValue(4);
 });
 
 test("date and time pickers open, and closing a changed order still asks for confirmation", async () => {
@@ -173,5 +216,10 @@ test.each([[1024, "/donhang/create"], [390, "/donhang/dh/edit"]])(
     for (const label of ["Chỉ định của bác sĩ", "Ghi chú", "Ghi chú về tài chính", "Ghi chú sản xuất"]) {
       expect(screen.getByLabelText(label)).toBeVisible();
     }
+    fireEvent.click(screen.getByRole("button", { name: /^Sở hữu/ }));
+    const accessories = within(screen.getByRole("dialog", { name: "Phụ kiện" }));
+    fireEvent.click(await accessories.findByLabelText("Chọn Khay lấy dấu"));
+    expect(accessories.queryByLabelText("Tăng số lượng Khay lấy dấu")).not.toBeInTheDocument();
+    expect(accessories.getByLabelText("Số lượng Khay lấy dấu")).toHaveValue(1);
   }
 );
